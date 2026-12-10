@@ -341,6 +341,7 @@ class TodoControllerTest {
         assertTrue(html.contains("id=\"result\""));
         assertTrue(html.contains("id=\"quiz\""));
         assertTrue(html.contains("id=\"sources\""));
+        assertTrue(html.contains("event.preventDefault()"));
         assertTrue(html.contains("execute(form)"));
     }
 
