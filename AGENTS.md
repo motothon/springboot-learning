@@ -56,7 +56,7 @@ src/test/java/com/motothon/fixtures/
 - service が振る舞いを持つ
 - repository は永続化用で、空である
 - dto の型は record である
-- exception はエラー型用で、空である
+- exception は業務例外を置く。今あるのは NicknameTakenException だけである
 
 ## レッスン
 
@@ -71,6 +71,8 @@ src/test/java/com/motothon/fixtures/
 ページは `GET /lessons/{id}` である。ソースは `GET /api/lessons/{id}/sources` である。返すクラスは、そのレッスンの `sourceClasses` だけである。クイズのクラスは `sourceClasses` に入れない。
 
 実行フォームは `lesson.js` が読む。`data-method` は GET、POST、PUT、DELETE。`data-path` の `{名前}` は、同じ名前の入力の値に置き換わる。`data-query="true"` の入力はクエリになる。`data-body="true"` の入力は、名前と値を JSON にまとめて `Content-Type: application/json` で送る。body の入力が無いときは body を付けない。
+
+`data-body="true"` の入力は、`data-type` が無ければ文字列である。`data-type="number"` は、空ならそのフィールドを本文に入れない。前後の空白を除いても空でなく、`Number` が有限の数になる文字列は、その数にする。それ以外は文字列のまま送る。`data-type="boolean"` はチェックボックスで、オンなら true、オフなら false である。
 
 テンプレートにクイズの問題は書かない。`lesson.js` が `data-lesson-id` を見て `section#quiz` を埋める。
 
@@ -93,6 +95,12 @@ src/test/java/com/motothon/fixtures/
 次は 400 である。範囲外の `choice`（-1 と、選択肢の数と同じ値）、無い問題 `id`、同じ `id` が 2 回、壊れた JSON。本文は既存の 400 と同じ JSON で、`timestamp`、`status`、`error`、`message`、`path` を持つ。レッスンが無い POST は 404。
 
 画面は `section#quiz` に選択肢と「採点」ボタンを出す。採点は `fetch` でその POST を送る。結果に正解数と、問題ごとの正誤と解説を出す。4xx のときはステータスと本文を出す。ファイルが無いときは「クイズはまだありません」と出す。
+
+## エラー
+
+既存のエンドポイントとレッスン3の 4xx は `application/json` で、`timestamp`、`status`、`error`、`message`、`path` を持つ。レッスン3の `@Valid` 違反もこの形で、`message` にフィールド名と理由が入る。
+
+`application/problem+json` の ProblemDetail（`type`、`title`、`status`、`detail`、`instance`）を返すのはレッスン4の `NicknameController` だけである。`NicknameExceptionHandler` は `@RestControllerAdvice(assignableTypes = NicknameController.class)` である。検査エラーは 400、無い id は 404、同じ名前は 409 である。挨拶、クイズ、レッスン3は上の JSON のままである。
 
 ## 秘密情報
 
