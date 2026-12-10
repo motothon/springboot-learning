@@ -275,6 +275,74 @@ class TodoControllerTest {
         }
     }
 
+    @Test
+    void summaryIsZeroWhenEmpty() throws Exception {
+        assertSummary(0, 0, 0);
+    }
+
+    @Test
+    void summaryCountsOneOpenAndDoesNotCaptureIdRoute() throws Exception {
+        JsonNode created = created("牛乳を買う");
+        assertFalse(created.get("done").asBoolean());
+        assertSummary(1, 0, 1);
+        mockMvc.perform(get("/api/todos/{id}", created.get("id").asLong()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("牛乳を買う"))
+                .andExpect(jsonPath("$.done").value(false));
+    }
+
+    @Test
+    void summaryCountsOneDone() throws Exception {
+        long id = created("宿題").get("id").asLong();
+        mockMvc.perform(put("/api/todos/{id}/done", id))
+                .andExpect(status().isOk());
+        assertSummary(1, 1, 0);
+    }
+
+    @Test
+    void summaryCountsMixedDoneAndOpen() throws Exception {
+        long first = created("完了1").get("id").asLong();
+        long second = created("完了2").get("id").asLong();
+        created("未完了");
+        mockMvc.perform(put("/api/todos/{id}/done", first)).andExpect(status().isOk());
+        mockMvc.perform(put("/api/todos/{id}/done", second)).andExpect(status().isOk());
+        assertSummary(3, 2, 1);
+    }
+
+    @Test
+    void summaryCountsAfterDelete() throws Exception {
+        long doneId = created("捨てる").get("id").asLong();
+        long otherDone = created("残す").get("id").asLong();
+        created("未完了");
+        mockMvc.perform(put("/api/todos/{id}/done", doneId)).andExpect(status().isOk());
+        mockMvc.perform(put("/api/todos/{id}/done", otherDone)).andExpect(status().isOk());
+        assertSummary(3, 2, 1);
+
+        mockMvc.perform(delete("/api/todos/{id}", doneId))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/todos/{id}", doneId))
+                .andExpect(status().isNotFound());
+        assertSummary(2, 1, 1);
+    }
+
+    private void assertSummary(long total, long done, long open) throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/todos/summary"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(total))
+                .andExpect(jsonPath("$.done").value(done))
+                .andExpect(jsonPath("$.open").value(open))
+                .andReturn();
+        JsonNode body = MAPPER.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
+        assertEquals(body.get("done").asLong() + body.get("open").asLong(), body.get("total").asLong());
+        assertEquals(total, body.get("total").asLong());
+        assertEquals(done, body.get("done").asLong());
+        assertEquals(open, body.get("open").asLong());
+        List<String> names = new ArrayList<>();
+        body.propertyNames().forEach(names::add);
+        names.sort(null);
+        assertEquals(List.of("done", "open", "total"), names);
+    }
+
     private JsonNode created(String title) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/todos")
                         .contentType(MediaType.APPLICATION_JSON)

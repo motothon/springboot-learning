@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 import com.motothon.learning.dto.TodoResponse;
+import com.motothon.learning.dto.TodoSummary;
 import com.motothon.learning.dto.TodoWrite;
 import com.motothon.learning.service.TodoService;
 import org.springframework.http.HttpStatus;
@@ -30,6 +31,11 @@ public class TodoController {
     @GetMapping("/api/todos")
     public List<TodoResponse> list() {
         return todos.list();
+    }
+
+    @GetMapping("/api/todos/summary")
+    public TodoSummary summary() {
+        return todos.summarize();
     }
 
     @GetMapping("/api/todos/{id}")

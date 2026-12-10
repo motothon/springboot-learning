@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.motothon.learning.dto.TodoResponse;
+import com.motothon.learning.dto.TodoSummary;
 import com.motothon.learning.entity.Todo;
 import com.motothon.learning.repository.TodoRepository;
 import org.springframework.stereotype.Service;
@@ -29,6 +30,14 @@ public class TodoService {
 
     public Optional<TodoResponse> find(long id) {
         return todos.findById(id).map(TodoResponse::from);
+    }
+
+    public TodoSummary summarize() {
+        List<Todo> all = todos.findAllByOrderByIdAsc();
+        long done = all.stream().filter(Todo::isDone).count();
+        long open = all.stream().filter(todo -> !todo.isDone()).count();
+        long total = done + open;
+        return new TodoSummary(total, done, open);
     }
 
     public TodoResponse create(String rawTitle) {
