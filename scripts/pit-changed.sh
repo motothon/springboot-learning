@@ -52,6 +52,11 @@ set -e
 print_survivors() {
   local report="target/pit-reports/mutations.xml"
   if [[ ! -f $report ]]; then
+    if [[ $status -ne 0 ]]; then
+      echo "PIT failed: exit ${status}"
+      echo "失敗: Maven は変異の報告を出さずに終了した"
+      return 0
+    fi
     echo "PIT mutations: generated=0 killed=0 survived=0 no_coverage=0"
     echo "生き残った変異: 0"
     return 0
@@ -91,6 +96,9 @@ print(f"生き残った変異: {len(rows)}")
 for row in rows:
     print(row)
 PY
+  if [[ $status -ne 0 ]]; then
+    echo "PIT failed: exit ${status}"
+  fi
 }
 
 if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then

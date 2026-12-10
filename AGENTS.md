@@ -27,20 +27,13 @@ mvnw.cmd -B verify
 mvnw.cmd spring-boot:run
 ```
 
-PIT（変異テスト）は、追加または変更した本番クラスの境目や分岐のテスト漏れを見る。`./mvnw -B verify` では動かない。
+PIT（変異テスト）は、追加または変更した本番クラスの境目や分岐のテスト漏れを見る。`./mvnw -B verify` では動かない。Unix と Git Bash では `./scripts/pit-changed.sh origin/main`。
 
-`scripts/pit-changed.sh <ベース>` が対象を決める。見るのはコミット済みの `HEAD` とベースの三点差分で、`src/main/java` の追加、変更、改名後の `.java` だけである。テスト、テンプレート、JSON、JS、削除だけのファイルは入らない。0 件なら成功して終わる。未コミットの変更は見ない。そのクラス名と、同じファイルの内部クラスと匿名クラスのための `クラス名$*` を、両方対象にする。
+対象は、コミット済み `HEAD` とベースの三点差分にある `src/main/java` の追加、変更、改名後の `.java` と、その `クラス名$*`（内部クラスと匿名クラス）である。テスト、テンプレート、JSON、JS、削除は入らない。0 件なら成功する。未コミットの変更は見ない。
 
-Unix と Windows の Git Bash では次を実行する。
+閾値のプロパティ名は `mutationThreshold`、初期値は 100 である。HTML と XML は `target/pit-reports` の `index.html` と `mutations.xml` である。生き残った変異（`SURVIVED` と `NO_COVERAGE`）は、クラス、行、変異の種類で標準出力と CI のジョブサマリーに出る。
 
-```
-./scripts/pit-changed.sh origin/main
-bash scripts/pit-changed.sh origin/main
-```
-
-閾値のプロパティ名は `mutationThreshold` で、初期値は 100 である。例は `./scripts/pit-changed.sh origin/main -DmutationThreshold=80` である。HTML と XML は `target/pit-reports` に出る。生き残った変異（`SURVIVED` と `NO_COVERAGE`）は、クラス、行、変異の種類で標準出力と CI のジョブサマリーに出る。この一覧には `python3` が要る。報告書は `target/pit-reports/index.html` である。
-
-テストで区別できない変異（等価変異）が出たときは、閾値を自分で下げず、その変異と理由を PR の説明に書いてリードに上げる。下げるかどうかはオーナーが決める。
+等価変異は、閾値を自分で下げず、その変異と理由を PR の説明に書いてリードに上げる。下げるかどうかはオーナーが決める。
 
 ## フォルダ
 

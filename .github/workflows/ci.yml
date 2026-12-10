@@ -27,6 +27,9 @@ jobs:
   mutation:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BASE_REF: ${{ github.base_ref }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -41,10 +44,10 @@ jobs:
           cache: maven
 
       - name: Fetch base ref
-        run: git fetch --no-tags origin "${{ github.base_ref }}"
+        run: git fetch --no-tags origin "$BASE_REF"
 
       - name: Mutation test changed classes
-        run: ./scripts/pit-changed.sh "origin/${{ github.base_ref }}"
+        run: ./scripts/pit-changed.sh "origin/$BASE_REF"
 
       - name: Upload PIT reports
         if: always()
