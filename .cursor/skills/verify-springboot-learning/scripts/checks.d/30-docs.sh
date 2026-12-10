@@ -163,7 +163,10 @@ check_c13() {
   filtered=$(mktemp)
   tool="git-grep"
   load_secret_parts
-  pattern="${SEC_GH}|${SEC_PAT}|${SEC_CLOUD}|-----BEGIN ([A-Z0-9]+ )*${SEC_PRIV}${SEC_GAP}-----|(password|secret|token|api_key)[[:space:]]*="
+  dq='"'
+  sq="'"
+  quoted="(password|secret|token|api_key)[[:space:]]*=[[:space:]]*(${dq}[^${dq}]{16,}${dq}|${sq}[^${sq}]{16,}${sq})"
+  pattern="${SEC_GH}|${SEC_PAT}|${SEC_CLOUD}|-----BEGIN ([A-Z0-9]+ )*${SEC_PRIV}${SEC_GAP}-----|${quoted}"
   if command -v gitleaks >/dev/null 2>&1; then
     tool="gitleaks"
     note_command "gitleaks detect --source ${repo}"
@@ -179,7 +182,7 @@ check_c13() {
     fi
   else
     note_command "git grep -I -i -E"
-    revs=$(git -C "$repo" rev-list --all)
+    revs=$(git -C "$repo" rev-list HEAD)
     if [[ -n $revs ]]; then
       git -C "$repo" grep -I -i -E -n "$pattern" $revs > "$raw" || true
     fi

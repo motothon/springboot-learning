@@ -42,9 +42,7 @@ check_c17() {
 
 ## Later checks
 
-This tree does not implement these yet.
+C05 already requires the top-page list and a 200 response from each `/lessons/{id}` link. This tree does not implement these yet.
 
-- The top page lists lessons as `li` elements. Update C05 when that page lands.
-- `GET /lessons/{id}`
 - `GET /api/lessons/{id}/sources`
 - `GET /api/greetings/{name}?lang=`

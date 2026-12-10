@@ -14,25 +14,42 @@ ok() {
 result_of() {
   awk -F '\t' -v id="$2" '$1 == id { print $2 }' "$1/checks.tsv"
 }
-our_server_running() {
-  ps -eo args= | grep -F 'springboot-learning-0.0.1-SNAPSHOT.jar' | grep -v grep >/dev/null
-}
 assert_our_server_stopped() {
-  if our_server_running; then
-    fail "our server is still running"
+  local pid=""
+  if [[ -f $(pid_file) ]]; then
+    pid=$(tr -d '[:space:]' < "$(pid_file)")
   fi
-  if recorded_server_alive; then
-    fail "recorded server pid is still alive"
+  if [[ -n $pid ]] && server_identity_matches "$pid"; then
+    fail "recorded server pid ${pid} is still running"
   fi
 }
 
 work=$(mktemp -d)
 decoy=
-foreign_java=
+other_pid=
 extra_pids=()
-trap 'stop_holder || true; if [[ -n ${decoy:-} ]]; then kill "$decoy" 2>/dev/null || true; fi; if [[ -n ${foreign_java:-} ]]; then kill "$foreign_java" 2>/dev/null || true; fi; for p in "${extra_pids[@]+"${extra_pids[@]}"}"; do kill "$p" 2>/dev/null || true; done; bash "$SKILL/scripts/teardown.sh" || true; rm -rf "$work"' EXIT
-bash -c 'exec -a "java -jar /tmp/not-our-app.jar" sleep 300' >/dev/null 2>&1 &
-foreign_java=$!
+hello_src="$REPO_ROOT/src/main/java/com/motothon/learning/service/HelloService.java"
+trap 'stop_holder || true; if [[ -n ${decoy:-} ]]; then kill "$decoy" 2>/dev/null || true; fi; if [[ -f ${work:-}/HelloService.bak ]]; then cp "$work/HelloService.bak" "$hello_src"; fi; for p in "${extra_pids[@]+"${extra_pids[@]}"}"; do kill "$p" 2>/dev/null || true; done; bash "$SKILL/scripts/teardown.sh" || true; if [[ -n ${other_pid:-} ]]; then kill "$other_pid" 2>/dev/null || true; fi; rm -rf "$work"' EXIT
+if [[ ! -f target/springboot-learning-0.0.1-SNAPSHOT.jar ]]; then
+  ./mvnw -B -DskipTests package
+fi
+other_dir="$work/other-app"
+mkdir -p "$other_dir"
+cp target/springboot-learning-0.0.1-SNAPSHOT.jar "$other_dir/"
+other_port=$(pick_free_port)
+(
+  cd "$other_dir"
+  exec java -jar springboot-learning-0.0.1-SNAPSHOT.jar --server.port="$other_port"
+) > "$work/other-app.log" 2>&1 &
+other_pid=$!
+for _ in $(seq 1 40); do
+  if port_in_use "$other_port"; then
+    break
+  fi
+  pid_alive "$other_pid" || fail "other jar exited before listening"
+  sleep 0.5
+done
+port_in_use "$other_port" || fail "other jar did not listen"
 before=$(git status --porcelain)
 bash "$SKILL/scripts/cleanup.sh"
 
@@ -70,7 +87,8 @@ prefix=$(printf '%s%s' gh p_)
 field=$(printf '%s' token)
 body=$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 36 || true)
 [[ ${#body} -eq 36 ]] || fail "c token length"
-printf '%s=%s\n' "$field" "${prefix}${body}" > "$repo/leak.txt"
+value="${prefix}${body}"
+printf '%s="%s"\n' "$field" "$value" > "$repo/leak.txt"
 unset body
 git -C "$repo" add leak.txt
 GIT_AUTHOR_NAME=verify GIT_AUTHOR_EMAIL=verify@example.invalid \
@@ -83,15 +101,30 @@ code_c=$?
 set -e
 [[ $code_c -eq 1 ]] || fail "c exit ${code_c}"
 [[ $(result_of "$out_c" C13) == fail ]] || fail "c C13 $(result_of "$out_c" C13)"
-found=$(cat "$repo/leak.txt")
-found=${found#*=}
-if grep -R -I -F -q -- "$found" "$out_c"; then
-  unset found
+if grep -R -I -F -q -- "$value" "$out_c"; then
+  unset value
   fail "c secret remained in evidence"
 fi
-unset found
+unset value
 rm -rf "$repo" "$out_c"
 ok "c C13 fail"
+
+echo "selftest c2: lesson.js placeholder is not a secret"
+repo2="$work/lesson-repo"
+git init -q -b main "$repo2"
+printf '%s\n' '        const token = "{" + field.name + "}";' > "$repo2/sample.js"
+git -C "$repo2" add sample.js
+GIT_AUTHOR_NAME=verify GIT_AUTHOR_EMAIL=verify@example.invalid \
+  GIT_COMMITTER_NAME=verify GIT_COMMITTER_EMAIL=verify@example.invalid \
+  git -C "$repo2" commit -q -m fixture
+out_c2="$work/c2"
+set +e
+VERIFY_SECRET_REPO="$repo2" bash "$SKILL/scripts/run.sh" --suite docs --out "$out_c2"
+code_c2=$?
+set -e
+[[ $code_c2 -eq 0 ]] || fail "c2 exit ${code_c2}"
+[[ $(result_of "$out_c2" C13) == pass ]] || fail "c2 C13 $(result_of "$out_c2" C13)"
+ok "c2 lesson placeholder is not a hit"
 
 echo "selftest d: gitignore and AGENTS.md"
 agents="$work/AGENTS.md"
@@ -186,19 +219,33 @@ pid_alive "$first_pid" && fail "h first server remained after teardown"
 assert_our_server_stopped
 ok "h second launch refused and teardown stopped the first"
 
-echo "selftest i: lesson list ignores link tags"
-empty_sentence=$(policy_get topNeedleEmpty)
-mkdir -p "$work/link-fixture"
-printf '<!DOCTYPE html><html><head><link rel="stylesheet" href="/app.css"></head><body><ul id="lesson-list"></ul><p>%s</p></body></html>\n' "$empty_sentence" > "$work/link-fixture/root.body"
-printf 'HTTP/1.1 200 OK\r\nContent-Type: text/html;charset=UTF-8\r\n\r\n' > "$work/link-fixture/root.headers"
-out_i="$work/i"
-set +e
-VERIFY_HTTP_FIXTURE="$work/link-fixture" bash "$SKILL/scripts/run.sh" --suite http --out "$out_i"
-code_i=$?
-set -e
-[[ $code_i -eq 0 ]] || fail "i exit ${code_i}"
-[[ $(result_of "$out_i" C05) == pass ]] || fail "i C05 $(result_of "$out_i" C05)"
-ok "i link tag does not fail C05"
+echo "selftest i: lesson list boundaries"
+headers='HTTP/1.1 200 OK\r\nContent-Type: text/html;charset=UTF-8\r\n\r\n'
+mkdir -p "$work/zero-li" "$work/one-li" "$work/bad-link"
+printf '%s\n' '<!DOCTYPE html><html><head><link rel="stylesheet" href="/app.css"></head><body><ul id="lesson-list"></ul></body></html>' > "$work/zero-li/root.body"
+printf '%b' "$headers" > "$work/zero-li/root.headers"
+printf '%s\n' '<!DOCTYPE html><html><head><link rel="stylesheet" href="/app.css"></head><body><ul id="lesson-list"><li><a href="/lessons/get-and-rest-controller">Get</a></li></ul></body></html>' > "$work/one-li/root.body"
+printf '%b' "$headers" > "$work/one-li/root.headers"
+printf '%s\n' '<!DOCTYPE html><html><body><ul id="lesson-list"><li><a href="/lessons/missing-lesson">Missing</a></li></ul></body></html>' > "$work/bad-link/root.body"
+printf '%b' "$headers" > "$work/bad-link/root.headers"
+run_http_fixture() {
+  local fix=$1 out=$2
+  set +e
+  VERIFY_HTTP_FIXTURE="$fix" bash "$SKILL/scripts/run.sh" --suite http --out "$out" >/dev/null
+  local code=$?
+  set -e
+  printf '%s' "$code"
+}
+code_zero=$(run_http_fixture "$work/zero-li" "$work/i-zero")
+[[ $code_zero -eq 1 ]] || fail "i zero exit ${code_zero}"
+[[ $(result_of "$work/i-zero" C05) == fail ]] || fail "i zero C05 $(result_of "$work/i-zero" C05)"
+code_one=$(run_http_fixture "$work/one-li" "$work/i-one")
+[[ $code_one -eq 0 ]] || fail "i one exit ${code_one}"
+[[ $(result_of "$work/i-one" C05) == pass ]] || fail "i one C05 $(result_of "$work/i-one" C05)"
+code_bad=$(run_http_fixture "$work/bad-link" "$work/i-bad")
+[[ $code_bad -eq 1 ]] || fail "i bad link exit ${code_bad}"
+[[ $(result_of "$work/i-bad" C05) == fail ]] || fail "i bad link C05 $(result_of "$work/i-bad" C05)"
+ok "i zero fail, one pass, missing lesson fail"
 
 echo "selftest j: policy arrays"
 policy_lines="$work/policy-lines.json"
@@ -275,10 +322,24 @@ write_reports "$work/reports2" 1 1 0
 [[ $(c02_result "$work/reports2" "$work/c02-fail") == fail ]] || fail "l 2 tests did not fail"
 ok "l 3 pass and 2 fail"
 
+echo "selftest m: a rebuilt jar is what the server runs"
+cp "$hello_src" "$work/HelloService.bak"
+sed -i 's/Hello, Spring Boot!/Hello, rebuilt jar/' "$hello_src"
+out_m="$work/m"
+set +e
+bash "$SKILL/scripts/run.sh" --suite http --out "$out_m"
+code_m=$?
+set -e
+cp "$work/HelloService.bak" "$hello_src"
+[[ $code_m -eq 1 ]] || fail "m exit ${code_m}"
+[[ $(result_of "$out_m" C06) == fail ]] || fail "m C06 $(result_of "$out_m" C06)"
+ok "m changed source fails C06"
+
 bash "$SKILL/scripts/cleanup.sh"
 after=$(git status --porcelain)
 [[ $before == "$after" ]] || fail "worktree changed"
 assert_our_server_stopped
-pid_alive "$foreign_java" || fail "m5 unrelated java -jar died"
+pid_alive "$other_pid" || fail "other jar was stopped"
+port_in_use "$other_port" || fail "other jar released its port"
 echo "selftest passed"
 exit 0

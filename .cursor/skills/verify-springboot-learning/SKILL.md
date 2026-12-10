@@ -15,7 +15,7 @@ Package the jar when `target/*.jar` is missing, then start it on a free port. Th
 .cursor/skills/verify-springboot-learning/scripts/launch.sh --port 5671
 ```
 
-`launch.sh` runs `./mvnw -B -DskipTests package` only when the jar is absent. It then runs `java -jar target/*.jar --server.port=5671`, writes the pid to `verification-artifacts/.run/server.pid`, and waits up to 30 seconds for `GET /` to return 200. Ready means that response, not only an open socket.
+`launch.sh` runs `./mvnw -B -DskipTests package` on every start, then runs `java -jar` on that jar. `jar.txt` records the HEAD SHA from that build and whether the worktree was dirty. It writes the pid, start time, and command line under `verification-artifacts/.run/`, and waits up to 30 seconds for `GET /` to return 200. Ready means that response, not only an open socket. If the picked port disappears before the process is ready, it tries one other free port.
 
 `run.sh` calls `launch.sh` itself when the selected checks need the app. A direct `launch.sh` is for a single manual drive.
 
@@ -48,7 +48,7 @@ curl -D - http://127.0.0.1:5671/api/hello
 curl -D - http://127.0.0.1:5671/nope
 ```
 
-`GET /` is `200` `text/html`, contains `id="lesson-list"` and `レッスンはまだありません`, and the lesson list contains no `li` elements. A `link` tag is not an `li`. `GET /api/hello` is `200` `application/json` and the body is exactly `{"message":"Hello, Spring Boot!"}`. `GET /nope` is `404` and the body contains `"status":404`.
+`GET /` is `200` `text/html` and `id="lesson-list"` contains one or more `li` elements. Each `li` links to `/lessons/{id}`, and that path returns 200. A `link` tag is not an `li`. `GET /api/hello` is `200` `application/json` and the body is exactly `{"message":"Hello, Spring Boot!"}`. `GET /nope` is `404` and the body contains `"status":404`.
 
 Expected strings, headings, the AGENTS.md line limit, and the secret-scan allowlist live in `policy.json`. `known_gap` becomes `fail` only when `strict` is `true`.
 

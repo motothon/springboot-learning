@@ -1,10 +1,10 @@
 # Top page
 
-A browser open to the app shows an empty lesson list and the sentence `レッスンはまだありません`.
+A browser open to the app shows the lesson list. Each item links to a lesson page.
 
 ## Sub-features
 
-- `c05-empty-list` requires `GET /` to be 200 HTML with `id="lesson-list"`, the empty sentence, and no `li` elements inside that list.
+- `c05-lesson-list` requires `GET /` to be 200 HTML, at least one `li` inside `id="lesson-list"`, a `/lessons/{id}` link in each `li`, and HTTP 200 from each of those links.
 - `c07-port` requires `server.port=8080` in `application.properties` and a run port other than 8080.
 
 ## How to get to it (user POV)
@@ -20,11 +20,11 @@ Preconditions:
 - `run.sh --suite http` has printed `ready`.
 - The port is the one in `verification-artifacts/.run/server.port`.
 
-- **Empty list.** Run `curl -D - http://127.0.0.1:<port>/`. Status is 200, the content type contains `text/html`, the body contains `id="lesson-list"` and `レッスンはまだありません`, and the lesson list contains no `li` elements. Evidence is `http/root.body` and `http/root.headers`.
+- **Lesson list.** Run `curl -D - http://127.0.0.1:<port>/`. Status is 200, the content type contains `text/html`, and `id="lesson-list"` contains one or more `li` elements. Run `curl -D - http://127.0.0.1:<port>/lessons/<id>` for each link. Each status is 200. Evidence is `http/root.body` and `http/lesson-*.body`.
 - **Configured port.** Read `src/main/resources/application.properties`. The line is `server.port=8080`. The curl port is not 8080.
 
 ## Gotchas
 
-- The Thymeleaf template contains an `li` for each lesson. The rendered empty list does not. Count `li` elements inside `id="lesson-list"`. A `link` tag does not count.
-- When a later change renders lesson `li` elements, update C05. Until then, one `li` inside the list fails the check.
+- Count `li` elements inside `id="lesson-list"`. A `link` tag does not count. Zero items fails. One item with a live `/lessons/{id}` link passes.
+- A lesson link that returns 404 fails C05.
 - The skill never binds 8080 unless you pass `--port 8080` and that port is free. That run fails C07.

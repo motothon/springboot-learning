@@ -1,4 +1,4 @@
-register C05 http app check_c05 "GET / is the empty lesson list"
+register C05 http app check_c05 "GET / lists lessons and each lesson link returns 200"
 register C06 http app check_c06 "GET /api/hello matches the hello JSON"
 register C07 http app check_c07 "configured port is 8080 and this run uses another port"
 register C08 http app check_c08 "GET /nope is a 404 JSON body"
@@ -22,23 +22,59 @@ lesson_li_count() {
   ' "$1"
 }
 
+lesson_hrefs() {
+  awk '
+    BEGIN { inlist = 0 }
+    {
+      line = $0
+      if (!inlist && index(line, "id=\"lesson-list\"")) inlist = 1
+      if (!inlist) next
+      rest = line
+      while (match(rest, /href="\/lessons\/[^"]+"/)) {
+        href = substr(rest, RSTART, RLENGTH)
+        sub(/^href="/, "", href)
+        sub(/"$/, "", href)
+        print href
+        rest = substr(rest, RSTART + RLENGTH)
+      }
+      if (index(line, "</ul>")) inlist = 0
+    }
+  ' "$1"
+}
+
 check_c05() {
   http_get / root
-  local needle_id needle_empty li_count
+  local needle_id li_count hrefs href_count links_ok=1 i=0 href
   needle_id=$(policy_get topNeedleId)
-  needle_empty=$(policy_get topNeedleEmpty)
-  local status_ok=0 ctype_ok=0 has_ok=0 absent_ok=0
+  local status_ok=0 ctype_ok=0 has_ok=0
   expect_status "$HTTP_STATUS" 200 && status_ok=1
   [[ $HTTP_CTYPE == *text/html* ]] && ctype_ok=1
-  expect_html_has "$HTTP_BODY_FILE" "$needle_id" "$needle_empty" && has_ok=1
+  expect_html_has "$HTTP_BODY_FILE" "$needle_id" && has_ok=1
   li_count=$(lesson_li_count "$HTTP_BODY_FILE")
-  [[ $li_count -eq 0 ]] && absent_ok=1
-  local actual="status=${HTTP_STATUS} ctype=${HTTP_CTYPE} has=${has_ok} li=${li_count}"
-  local expected="200 text/html with an empty lesson-list"
-  if [[ $status_ok -eq 1 && $ctype_ok -eq 1 && $has_ok -eq 1 && $absent_ok -eq 1 ]]; then
-    record C05 pass "$expected" "$actual" "http/root.body" "" "curl /" "$HTTP_STATUS"
+  hrefs=$(lesson_hrefs "$HTTP_BODY_FILE" || true)
+  href_count=0
+  if [[ -n $hrefs ]]; then
+    href_count=$(printf '%s\n' "$hrefs" | grep -c .)
+  fi
+  if [[ $href_count -ne $li_count ]]; then
+    links_ok=0
+  fi
+  if [[ $li_count -gt 0 && -n $hrefs ]]; then
+    while IFS= read -r href; do
+      [[ -n $href ]] || continue
+      http_get "$href" "lesson-${i}"
+      if ! expect_status "$HTTP_STATUS" 200; then
+        links_ok=0
+      fi
+      i=$((i + 1))
+    done <<< "$hrefs"
+  fi
+  local actual="status=${HTTP_STATUS} ctype=${HTTP_CTYPE} has=${has_ok} li=${li_count} hrefs=${href_count} links=${links_ok}"
+  local expected="200 text/html, at least one lesson li, each /lessons/{id} returns 200"
+  if [[ $status_ok -eq 1 && $ctype_ok -eq 1 && $has_ok -eq 1 && $li_count -ge 1 && $links_ok -eq 1 ]]; then
+    record C05 pass "$expected" "$actual" "http/root.body" "" "curl / and lesson links" "$li_count"
   else
-    record C05 fail "$expected" "$actual" "http/root.body" "" "curl /" "$HTTP_STATUS"
+    record C05 fail "$expected" "$actual" "http/root.body" "" "curl / and lesson links" "$li_count"
   fi
 }
 
