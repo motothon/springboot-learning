@@ -26,6 +26,30 @@ class LessonScriptTest {
         assertEquals("DELETE\n/api/notes/1\n{\"unused\":\"\"}\napplication/json", run("deleteNote"));
     }
 
+    @Test
+    void numberBodyUsesJsonNumbersOrOmitsEmpty() throws Exception {
+        assertEquals("POST\n/api/practice-logs\n{\"title\":\"a\"}\napplication/json", run("numberEmpty"));
+        assertEquals("POST\n/api/practice-logs\n{\"minutes\":0}\napplication/json", run("numberZero"));
+        assertEquals("POST\n/api/practice-logs\n{\"minutes\":-2}\napplication/json", run("numberNegative"));
+        assertEquals("POST\n/api/practice-logs\n{\"minutes\":1.5}\napplication/json", run("numberDecimal"));
+        assertEquals("POST\n/api/practice-logs\n{\"minutes\":\"abc\"}\napplication/json", run("numberText"));
+        assertEquals("POST\n/api/practice-logs\n{\"minutes\":\"1.2.3\"}\napplication/json", run("numberBroken"));
+        assertEquals("POST\n/api/practice-logs\n{\"minutes\":\"  \"}\napplication/json", run("numberBlank"));
+        assertEquals("POST\n/api/practice-logs\n{\"minutes\":25}\napplication/json", run("numberTrimmed"));
+    }
+
+    @Test
+    void booleanBodyUsesCheckboxState() throws Exception {
+        assertEquals("POST\n/api/practice-logs\n{\"published\":true}\napplication/json", run("booleanOn"));
+        assertEquals("POST\n/api/practice-logs\n{\"published\":false}\napplication/json", run("booleanOff"));
+    }
+
+    @Test
+    void resultShowsStatusForSuccessAndError() throws Exception {
+        assertEquals("POST /api/practice-logs\n201\n{\"id\":1}", run("showCreated"));
+        assertEquals("POST /api/practice-logs\n400\n{\"status\":400}", run("showRejected"));
+    }
+
     private static String run(String scenario) throws Exception {
         String script = Files.readString(Path.of("src/main/resources/static/lesson.js"), StandardCharsets.UTF_8);
         Context context = Context.enter();
@@ -43,9 +67,10 @@ class LessonScriptTest {
     }
 
     private static final String HARNESS = """
+            var resultNode = {textContent: ""};
             var document = {
               addEventListener: function() {},
-              getElementById: function() { return {textContent: ""}; },
+              getElementById: function(id) { return id === "result" ? resultNode : {textContent: ""}; },
               body: {dataset: {}}
             };
             function URLSearchParams() { this.pairs = []; }
@@ -53,8 +78,29 @@ class LessonScriptTest {
               this.pairs.push(encodeURIComponent(name) + "=" + encodeURIComponent(value));
             };
             URLSearchParams.prototype.toString = function() { return this.pairs.join("&"); };
-            function field(name, value, tag, query, body) {
-              return {name: name, value: value, tag: tag, dataset: {query: query ? "true" : "", body: body ? "true" : ""}};
+            function field(name, value, tag, query, body, type, checked) {
+              return {
+                name: name,
+                value: value,
+                tag: tag,
+                checked: checked === true,
+                dataset: {query: query ? "true" : "", body: body ? "true" : "", type: type || ""}
+              };
+            }
+            function later(value) {
+              return {
+                then: function(onOk, onErr) {
+                  try {
+                    var next = onOk ? onOk(value) : value;
+                    if (next && typeof next.then === "function") return next;
+                    return later(next);
+                  } catch (error) {
+                    if (onErr) onErr(error);
+                    return later("");
+                  }
+                },
+                catch: function(onErr) { return this.then(null, onErr); }
+              };
             }
             function formFor(method, path, fields) {
               return {
@@ -88,19 +134,47 @@ class LessonScriptTest {
                 form = formFor("PUT", "/api/notes/1", [field("done", "true", "input", false, true)]);
               } else if (name === "deleteNote") {
                 form = formFor("DELETE", "/api/notes/1", [field("unused", "", "textarea", false, true)]);
+              } else if (name === "numberEmpty") {
+                form = formFor("POST", "/api/practice-logs", [
+                  field("title", "a", "input", false, true),
+                  field("minutes", "", "input", false, true, "number", false)
+                ]);
+              } else if (name === "numberZero") {
+                form = formFor("POST", "/api/practice-logs", [field("minutes", "0", "input", false, true, "number", false)]);
+              } else if (name === "numberNegative") {
+                form = formFor("POST", "/api/practice-logs", [field("minutes", "-2", "input", false, true, "number", false)]);
+              } else if (name === "numberDecimal") {
+                form = formFor("POST", "/api/practice-logs", [field("minutes", "1.5", "input", false, true, "number", false)]);
+              } else if (name === "numberText") {
+                form = formFor("POST", "/api/practice-logs", [field("minutes", "abc", "input", false, true, "number", false)]);
+              } else if (name === "numberBroken") {
+                form = formFor("POST", "/api/practice-logs", [field("minutes", "1.2.3", "input", false, true, "number", false)]);
+              } else if (name === "numberBlank") {
+                form = formFor("POST", "/api/practice-logs", [field("minutes", "  ", "input", false, true, "number", false)]);
+              } else if (name === "numberTrimmed") {
+                form = formFor("POST", "/api/practice-logs", [field("minutes", " 25 ", "input", false, true, "number", false)]);
+              } else if (name === "booleanOn") {
+                form = formFor("POST", "/api/practice-logs", [field("published", "on", "input", false, true, "boolean", true)]);
+              } else if (name === "booleanOff") {
+                form = formFor("POST", "/api/practice-logs", [field("published", "on", "input", false, true, "boolean", false)]);
+              } else if (name === "showCreated" || name === "showRejected") {
+                form = formFor("POST", "/api/practice-logs", [field("title", "a", "input", false, true)]);
               }
               var captured = "";
               this.fetch = function(url, options) {
+                options = options || {};
                 var type = options.headers ? options.headers["Content-Type"] : "";
                 var body = options.body == null ? "null" : String(options.body);
                 captured = String(options.method) + "\\n" + String(url) + "\\n" + body + "\\n" + type;
-                var promise = {
-                  then: function() { return promise; },
-                  catch: function() { return promise; }
-                };
-                return promise;
+                var status = name === "showRejected" ? 400 : 201;
+                var responseBody = name === "showRejected" ? "{\\"status\\":400}" : "{\\"id\\":1}";
+                var response = {status: status, text: function() { return later(responseBody); }};
+                return later(response);
               };
               execute(form);
+              if (name === "showCreated" || name === "showRejected") {
+                return resultNode.textContent;
+              }
               return captured;
             }
             """;

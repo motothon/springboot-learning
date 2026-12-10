@@ -200,10 +200,11 @@ class QuizControllerTest {
     @Test
     void nullAnswerElementsAreBadRequest() throws Exception {
         for (String answers : List.of("[null]", "[0,null]", "[null,null,null]")) {
-            mockMvc.perform(post("/api/lessons/{id}/quiz/answers", LESSON_ONE)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"answers\":" + answers + "}"))
-                    .andExpect(status().isBadRequest());
+            HttpResponse<String> response = postRaw(LESSON_ONE, "{\"answers\":" + answers + "}");
+            JsonNode body = errorBody(response);
+            assertEquals(List.of("error", "message", "path", "status", "timestamp"), fieldNames(response));
+            assertTrue(body.get("path").asString().contains("/quiz/answers"), response.body());
+            assertFalse(contentType(response).contains("problem+json"), response.body());
         }
     }
 
@@ -321,6 +322,10 @@ class QuizControllerTest {
     private JsonNode file(String name) throws Exception {
         String filename = name.endsWith(".json") ? name : name + ".json";
         return mapper.readTree(Path.of("src/main/resources/quizzes", filename));
+    }
+
+    private static String contentType(HttpResponse<String> response) {
+        return response.headers().firstValue("content-type").orElse("");
     }
 
     private List<String> fieldNames(HttpResponse<String> response) throws Exception {
