@@ -65,7 +65,7 @@ Each run writes `verification-artifacts/<yyyymmddThhmmss>-<sha7>/`:
 - `report.md` starts with the SHA and the verdict, then a table of ID, 内容, 合否, 確認方法, 数値, and 証拠, then the `known_gap` and `skipped` reasons.
 - `checks.tsv`, `verify.log`, `surefire/`, `http/`, `app.log`, `secret-scan.txt`, and `doctor.txt` sit beside the report.
 
-The HTTP files are the response body and headers. The secret scan records whether it used `gitleaks` or `git grep -I -i -E`. The scan covers every commit. `mvnw` and `mvnw.cmd` lines that only reference the empty `MVNW_PASSWORD` wrapper variable are allowlisted. `mvnw.cmd` is included because that empty assignment is in history and would otherwise fail a clean tree.
+The HTTP files are the response body and headers. The secret scan records whether it used `gitleaks` or `git grep -I -i -E`. It follows commits reachable from HEAD, not other branches. An assignment counts only when the value is a quoted literal of 16 characters or more. Unquoted assignments in `.properties`, YAML, `.env`, and JSON are not detected. `mvnw` and `mvnw.cmd` lines that only reference the empty `MVNW_PASSWORD` wrapper variable are allowlisted.
 
 Capture the request and the response. A proof run leaves `VERIFY_POLICY`, `VERIFY_HTTP_FIXTURE`, `VERIFY_AGENTS_FILE`, `VERIFY_GITIGNORE_FILE`, and `VERIFY_SECRET_REPO` unset. Those variables exist so `selftest.sh` can pass a bad expectation or a temp file without editing the app.
 

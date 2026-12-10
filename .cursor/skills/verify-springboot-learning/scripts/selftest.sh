@@ -28,8 +28,7 @@ work=$(mktemp -d)
 decoy=
 other_pid=
 extra_pids=()
-hello_src="$REPO_ROOT/src/main/java/com/motothon/learning/service/HelloService.java"
-trap 'stop_holder || true; if [[ -n ${decoy:-} ]]; then kill "$decoy" 2>/dev/null || true; fi; if [[ -f ${work:-}/HelloService.bak ]]; then cp "$work/HelloService.bak" "$hello_src"; fi; for p in "${extra_pids[@]+"${extra_pids[@]}"}"; do kill "$p" 2>/dev/null || true; done; bash "$SKILL/scripts/teardown.sh" || true; if [[ -n ${other_pid:-} ]]; then kill "$other_pid" 2>/dev/null || true; fi; rm -rf "$work"' EXIT
+trap 'stop_holder || true; if [[ -n ${decoy:-} ]]; then kill "$decoy" 2>/dev/null || true; fi; for p in "${extra_pids[@]+"${extra_pids[@]}"}"; do kill "$p" 2>/dev/null || true; done; bash "$SKILL/scripts/teardown.sh" || true; if [[ -n ${other_pid:-} ]]; then kill "$other_pid" 2>/dev/null || true; fi; rm -rf "$work"' EXIT
 if [[ ! -f target/springboot-learning-0.0.1-SNAPSHOT.jar ]]; then
   ./mvnw -B -DskipTests package
 fi
@@ -323,14 +322,23 @@ write_reports "$work/reports2" 1 1 0
 ok "l 3 pass and 2 fail"
 
 echo "selftest m: a rebuilt jar is what the server runs"
-cp "$hello_src" "$work/HelloService.bak"
-sed -i 's/Hello, Spring Boot!/Hello, rebuilt jar/' "$hello_src"
+copy="$work/app-copy"
+git clone --no-local "$REPO_ROOT" "$copy"
+copy_hello="$copy/src/main/java/com/motothon/learning/service/HelloService.java"
+orig_hello="$REPO_ROOT/src/main/java/com/motothon/learning/service/HelloService.java"
+grep -F -q 'Hello, Spring Boot!' "$copy_hello" || fail "m copy missing greeting"
+sed -i 's/Hello, Spring Boot!/Hello, rebuilt jar/' "$copy_hello"
+grep -F -q 'Hello, Spring Boot!' "$orig_hello" || fail "m original source changed"
 out_m="$work/m"
 set +e
-bash "$SKILL/scripts/run.sh" --suite http --out "$out_m"
+env -u REPO_ROOT -u SKILL_ROOT bash "$copy/.cursor/skills/verify-springboot-learning/scripts/run.sh" --suite http --out "$out_m"
 code_m=$?
 set -e
-cp "$work/HelloService.bak" "$hello_src"
+grep -F -q 'Hello, Spring Boot!' "$orig_hello" || fail "m original source changed"
+if [[ -f $REPO_ROOT/target/springboot-learning-0.0.1-SNAPSHOT.jar ]] \
+    && unzip -p "$REPO_ROOT/target/springboot-learning-0.0.1-SNAPSHOT.jar" BOOT-INF/classes/com/motothon/learning/service/HelloService.class | grep -a -F 'Hello, rebuilt jar' >/dev/null; then
+  fail "m original jar contains the rebuilt greeting"
+fi
 [[ $code_m -eq 1 ]] || fail "m exit ${code_m}"
 [[ $(result_of "$out_m" C06) == fail ]] || fail "m C06 $(result_of "$out_m" C06)"
 ok "m changed source fails C06"

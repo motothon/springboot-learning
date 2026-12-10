@@ -8,7 +8,7 @@ The README, AGENTS.md, gitignore, wrapper, and git history match the learning-ap
 - `c10-links` requires both URLs to return HTTP 200. `--offline` records skipped.
 - `c11-agents` requires AGENTS.md at or under 150 lines, the five headings, and the strings `Java 21`, `4.2.0`, and `8080`.
 - `c12-gitignore` requires lines `target/` and `verification-artifacts/`.
-- `c13-secrets` scans every commit with `gitleaks` when it is installed, otherwise `git grep -I -i -E`.
+- `c13-secrets` scans commits reachable from HEAD with `gitleaks` when it is installed, otherwise `git grep -I -i -E`. It does not scan other branches.
 - `c14-wrapper` requires `mvnw` mode `100755` and `apache-maven-3.10.2` in `distributionUrl`.
 
 ## How to get to it (user POV)
@@ -29,7 +29,7 @@ Preconditions:
 - **Links.** C10 runs `curl -L` against `https://adoptium.net/temurin/releases/?version=21&os=windows` and `https://git-scm.com/download/win`. Both final statuses are 200. `run.sh --offline` records C10 as skipped.
 - **AGENTS.md.** C11 counts lines with `wc -l` and searches for the five `##` headings.
 - **gitignore.** C12 requires the two directory lines exactly.
-- **Secrets.** C13 writes `secret-scan.txt` and records the tool name. It searches for personal-access-token prefixes, the cloud access-key prefix, private-key headers, and assignments to password, secret, token, or api_key.
+- **Secrets.** C13 writes `secret-scan.txt` and records the tool name. It searches commits reachable from HEAD for personal-access-token prefixes, the cloud access-key prefix, and private-key headers. An assignment to password, secret, token, or api_key counts only when the value is a quoted literal of 16 characters or more. Unquoted assignments in `.properties`, YAML, `.env`, and JSON are not detected.
 - **Wrapper.** C14 runs `git ls-files -s -- mvnw` and reads `.mvn/wrapper/maven-wrapper.properties`.
 
 ## Gotchas
