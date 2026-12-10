@@ -14,15 +14,25 @@ ok() {
 result_of() {
   awk -F '\t' -v id="$2" '$1 == id { print $2 }' "$1/checks.tsv"
 }
-no_jar() {
-  if ps -eo args= | grep -F 'java -jar' | grep -v grep >/dev/null; then
-    fail "java -jar is running"
+our_server_running() {
+  ps -eo args= | grep -F 'springboot-learning-0.0.1-SNAPSHOT.jar' | grep -v grep >/dev/null
+}
+assert_our_server_stopped() {
+  if our_server_running; then
+    fail "our server is still running"
+  fi
+  if recorded_server_alive; then
+    fail "recorded server pid is still alive"
   fi
 }
 
 work=$(mktemp -d)
 decoy=
-trap 'stop_holder || true; if [[ -n ${decoy:-} ]]; then kill "$decoy" 2>/dev/null || true; fi; bash "$SKILL/scripts/teardown.sh" || true; rm -rf "$work"' EXIT
+foreign_java=
+extra_pids=()
+trap 'stop_holder || true; if [[ -n ${decoy:-} ]]; then kill "$decoy" 2>/dev/null || true; fi; if [[ -n ${foreign_java:-} ]]; then kill "$foreign_java" 2>/dev/null || true; fi; for p in "${extra_pids[@]+"${extra_pids[@]}"}"; do kill "$p" 2>/dev/null || true; done; bash "$SKILL/scripts/teardown.sh" || true; rm -rf "$work"' EXIT
+bash -c 'exec -a "java -jar /tmp/not-our-app.jar" sleep 300' >/dev/null 2>&1 &
+foreign_java=$!
 before=$(git status --porcelain)
 bash "$SKILL/scripts/cleanup.sh"
 
@@ -58,11 +68,10 @@ repo="$work/secret-repo"
 git init -q -b main "$repo"
 prefix=$(printf '%s%s' gh p_)
 field=$(printf '%s' token)
-(
-  body=$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 36 || true)
-  [[ ${#body} -eq 36 ]]
-  printf '%s=%s\n' "$field" "${prefix}${body}" > "$repo/leak.txt"
-)
+body=$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 36 || true)
+[[ ${#body} -eq 36 ]] || fail "c token length"
+printf '%s=%s\n' "$field" "${prefix}${body}" > "$repo/leak.txt"
+unset body
 git -C "$repo" add leak.txt
 GIT_AUTHOR_NAME=verify GIT_AUTHOR_EMAIL=verify@example.invalid \
   GIT_COMMITTER_NAME=verify GIT_COMMITTER_EMAIL=verify@example.invalid \
@@ -74,9 +83,13 @@ code_c=$?
 set -e
 [[ $code_c -eq 1 ]] || fail "c exit ${code_c}"
 [[ $(result_of "$out_c" C13) == fail ]] || fail "c C13 $(result_of "$out_c" C13)"
-if grep -F "$prefix" "$out_c/checks.tsv" >/dev/null; then
-  fail "c left the token in checks.tsv"
+found=$(cat "$repo/leak.txt")
+found=${found#*=}
+if grep -R -I -F -q -- "$found" "$out_c"; then
+  unset found
+  fail "c secret remained in evidence"
 fi
+unset found
 rm -rf "$repo" "$out_c"
 ok "c C13 fail"
 
@@ -119,7 +132,7 @@ set -e
 [[ $out_e == *"refusing port ${hold}"* ]] || fail "e busy message"
 pid_alive "$HOLDER_PID" || fail "e busy holder died"
 [[ ! -f $(pid_file) ]] || fail "e busy created a pid file"
-no_jar
+assert_our_server_stopped
 stop_holder
 ok "e exit 2"
 
@@ -127,7 +140,7 @@ echo "selftest f: same-name sleep survives teardown"
 mkdir -p "$(run_dir)"
 sleep 180 &
 owned=$!
-printf '%s\n' "$owned" > "$(pid_file)"
+save_server_identity "$owned"
 sleep 180 &
 decoy=$!
 bash "$SKILL/scripts/teardown.sh"
@@ -138,9 +151,134 @@ wait "$decoy" 2>/dev/null || true
 decoy=
 ok "f decoy survived"
 
+echo "selftest g: foreign pid is not killed"
+sleep 180 &
+victim=$!
+extra_pids+=("$victim")
+mkdir -p "$(run_dir)"
+printf '%s\n' "$victim" > "$(pid_file)"
+printf '1\n' > "$(starttime_file)"
+printf 'not-ours\n' > "$(cmdline_file)"
+bash "$SKILL/scripts/teardown.sh"
+pid_alive "$victim" || fail "g foreign pid was killed"
+kill "$victim" 2>/dev/null || true
+wait "$victim" 2>/dev/null || true
+extra_pids=()
+clear_server_record
+ok "g foreign pid survived"
+
+echo "selftest h: second launch does not orphan the first server"
+port_h=$(pick_free_port)
+bash "$SKILL/scripts/launch.sh" --port "$port_h"
+first_pid=$(tr -d '[:space:]' < "$(pid_file)")
+port_h2=$(pick_free_port)
+set +e
+out_h=$(bash "$SKILL/scripts/launch.sh" --port "$port_h2" 2>&1)
+code_h=$?
+set -e
+[[ $code_h -eq 2 ]] || fail "h second launch exit ${code_h}"
+[[ $out_h == *"refusing launch"* ]] || fail "h missing refusal"
+pid_alive "$first_pid" || fail "h first server died during second launch"
+recorded=$(tr -d '[:space:]' < "$(pid_file)")
+[[ $recorded == "$first_pid" ]] || fail "h pid file changed"
+bash "$SKILL/scripts/teardown.sh"
+pid_alive "$first_pid" && fail "h first server remained after teardown"
+assert_our_server_stopped
+ok "h second launch refused and teardown stopped the first"
+
+echo "selftest i: lesson list ignores link tags"
+empty_sentence=$(policy_get topNeedleEmpty)
+mkdir -p "$work/link-fixture"
+printf '<!DOCTYPE html><html><head><link rel="stylesheet" href="/app.css"></head><body><ul id="lesson-list"></ul><p>%s</p></body></html>\n' "$empty_sentence" > "$work/link-fixture/root.body"
+printf 'HTTP/1.1 200 OK\r\nContent-Type: text/html;charset=UTF-8\r\n\r\n' > "$work/link-fixture/root.headers"
+out_i="$work/i"
+set +e
+VERIFY_HTTP_FIXTURE="$work/link-fixture" bash "$SKILL/scripts/run.sh" --suite http --out "$out_i"
+code_i=$?
+set -e
+[[ $code_i -eq 0 ]] || fail "i exit ${code_i}"
+[[ $(result_of "$out_i" C05) == pass ]] || fail "i C05 $(result_of "$out_i" C05)"
+ok "i link tag does not fail C05"
+
+echo "selftest j: policy arrays"
+policy_lines="$work/policy-lines.json"
+awk '
+  $0 ~ /"agentsHeadings"/ {
+    print "  \"agentsHeadings\": ["
+    print "    \"スタック\","
+    print "    \"コマンド\","
+    print "    \"フォルダ\","
+    print "    \"レイヤ\","
+    print "    \"秘密情報\""
+    print "  ],"
+    next
+  }
+  { print }
+' "$SKILL/policy.json" > "$policy_lines"
+out_j="$work/j"
+set +e
+VERIFY_POLICY="$policy_lines" bash "$SKILL/scripts/run.sh" --suite docs --out "$out_j"
+code_j=$?
+set -e
+[[ $code_j -eq 0 ]] || fail "j multiline exit ${code_j}"
+[[ $(result_of "$out_j" C11) == pass ]] || fail "j C11 $(result_of "$out_j" C11)"
+policy_empty="$work/policy-empty.json"
+sed -E 's/"agentsHeadings": \[[^]]*\]/"agentsHeadings": []/' "$SKILL/policy.json" > "$policy_empty"
+out_je="$work/je"
+set +e
+VERIFY_POLICY="$policy_empty" bash "$SKILL/scripts/run.sh" --suite docs --out "$out_je"
+code_je=$?
+set -e
+[[ $code_je -eq 1 ]] || fail "j empty exit ${code_je}"
+[[ $(result_of "$out_je" C11) == fail ]] || fail "j empty C11 $(result_of "$out_je" C11)"
+ok "j multiline pass and empty fail"
+
+echo "selftest k: C11 boundary is 150"
+agents150="$work/AGENTS150.md"
+cp "$REPO_ROOT/AGENTS.md" "$agents150"
+while [[ $(wc -l < "$agents150" | tr -d ' ') -lt 150 ]]; do
+  echo pad >> "$agents150"
+done
+[[ $(wc -l < "$agents150" | tr -d ' ') -eq 150 ]] || fail "k file is not 150 lines"
+out_k="$work/k"
+set +e
+VERIFY_AGENTS_FILE="$agents150" bash "$SKILL/scripts/run.sh" --suite docs --out "$out_k"
+code_k=$?
+set -e
+[[ $code_k -eq 0 ]] || fail "k 150 exit ${code_k}"
+[[ $(result_of "$out_k" C11) == pass ]] || fail "k C11 $(result_of "$out_k" C11)"
+ok "k 150 lines pass"
+
+echo "selftest l: C02 boundary is 3"
+write_reports() {
+  local dir=$1 a=$2 b=$3 c=$4
+  mkdir -p "$dir"
+  printf '<testsuite name="com.motothon.learning.controller.HomeControllerTest" tests="%s" failures="0" errors="0" skipped="0"></testsuite>\n' "$a" > "$dir/TEST-com.motothon.learning.controller.HomeControllerTest.xml"
+  printf '<testsuite name="com.motothon.learning.controller.HelloControllerTest" tests="%s" failures="0" errors="0" skipped="0"></testsuite>\n' "$b" > "$dir/TEST-com.motothon.learning.controller.HelloControllerTest.xml"
+  printf '<testsuite name="com.motothon.learning.service.HelloServiceTest" tests="%s" failures="0" errors="0" skipped="0"></testsuite>\n' "$c" > "$dir/TEST-com.motothon.learning.service.HelloServiceTest.xml"
+}
+c02_result() {
+  local reports=$1 out=$2
+  mkdir -p "$out"
+  OUT="$out" VERIFY_SUREFIRE_DIR="$reports" bash -c '
+    set -eu
+    source "$1/scripts/lib/common.sh"
+    source "$1/scripts/checks.d/10-build.sh"
+    mkdir -p "$OUT"
+    check_c02
+  ' bash "$SKILL"
+  sed -n 's/.*"id":"C02","result":"\([^"]*\)".*/\1/p' "$out/checks.ndjson"
+}
+write_reports "$work/reports3" 1 1 1
+write_reports "$work/reports2" 1 1 0
+[[ $(c02_result "$work/reports3" "$work/c02-pass") == pass ]] || fail "l 3 tests did not pass"
+[[ $(c02_result "$work/reports2" "$work/c02-fail") == fail ]] || fail "l 2 tests did not fail"
+ok "l 3 pass and 2 fail"
+
 bash "$SKILL/scripts/cleanup.sh"
 after=$(git status --porcelain)
 [[ $before == "$after" ]] || fail "worktree changed"
-no_jar
+assert_our_server_stopped
+pid_alive "$foreign_java" || fail "m5 unrelated java -jar died"
 echo "selftest passed"
 exit 0

@@ -35,10 +35,54 @@ policy_get() {
 
 policy_array() {
   local key=$1
-  local line inner
-  line=$(grep -E "^[[:space:]]*\"${key}\"[[:space:]]*:" "$(policy_file)" | head -n 1)
-  inner=$(printf '%s\n' "$line" | sed -E 's/^[^[]*\[//; s/\].*$//')
-  printf '%s\n' "$inner" | sed -E 's/^[[:space:]]*"//; s/"[[:space:]]*$//; s/"[[:space:]]*,[[:space:]]*"/\n/g'
+  awk -v key="$key" '
+    BEGIN { cap = 0; in_str = 0; esc = 0; buf = ""; done = 0 }
+    {
+      line = $0
+      if (!cap) {
+        marker = "\"" key "\""
+        pos = index(line, marker)
+        if (pos == 0) next
+        rest = substr(line, pos)
+        br = index(rest, "[")
+        if (br == 0) next
+        cap = 1
+        line = substr(rest, br + 1)
+      }
+      for (i = 1; i <= length(line); i++) {
+        c = substr(line, i, 1)
+        if (esc) { buf = buf c; esc = 0; continue }
+        if (c == "\\" && in_str) { esc = 1; buf = buf c; continue }
+        if (c == "\"") { in_str = !in_str; buf = buf c; continue }
+        if (c == "]" && !in_str) { done = 1; break }
+        buf = buf c
+      }
+      if (done) exit
+      buf = buf "\n"
+    }
+    END {
+      if (!done) exit 2
+      in_str = 0; esc = 0; cur = ""; n = 0
+      for (i = 1; i <= length(buf); i++) {
+        c = substr(buf, i, 1)
+        if (!in_str) {
+          if (c == "\"") { in_str = 1; cur = "" }
+          continue
+        }
+        if (esc) {
+          if (c == "n") cur = cur "\n"
+          else if (c == "t") cur = cur "\t"
+          else cur = cur c
+          esc = 0
+          continue
+        }
+        if (c == "\\") { esc = 1; continue }
+        if (c == "\"") { print cur; n++; in_str = 0; continue }
+        cur = cur c
+      }
+      if (n == 0) exit 1
+    }
+  ' "$(policy_file)"
 }
 
 register() {
@@ -112,6 +156,58 @@ pid_alive() {
   [[ -d /proc/$pid ]] || return 1
   stat=$(ps -p "$pid" -o stat= 2>/dev/null | tr -d '[:space:]' || true)
   [[ -n $stat && $stat != Z* ]]
+}
+
+proc_starttime() {
+  local pid=$1 stat rest
+  [[ -r /proc/$pid/stat ]] || return 1
+  stat=$(<"/proc/$pid/stat")
+  rest=${stat#*) }
+  awk '{ print $20 }' <<< "$rest"
+}
+
+proc_cmdline() {
+  local pid=$1
+  [[ -r /proc/$pid/cmdline ]] || return 1
+  tr '\0' ' ' < "/proc/$pid/cmdline"
+}
+
+starttime_file() {
+  printf '%s/server.starttime' "$(run_dir)"
+}
+
+cmdline_file() {
+  printf '%s/server.cmdline' "$(run_dir)"
+}
+
+clear_server_record() {
+  rm -f "$(pid_file)" "$(port_file)" "$(starttime_file)" "$(cmdline_file)"
+}
+
+save_server_identity() {
+  local pid=$1
+  mkdir -p "$(run_dir)"
+  printf '%s\n' "$pid" > "$(pid_file)"
+  proc_starttime "$pid" > "$(starttime_file)"
+  proc_cmdline "$pid" > "$(cmdline_file)"
+}
+
+server_identity_matches() {
+  local pid=$1 recorded_start recorded_cmd now_start now_cmd
+  [[ -f $(starttime_file) && -f $(cmdline_file) ]] || return 1
+  pid_alive "$pid" || return 1
+  recorded_start=$(tr -d '[:space:]' < "$(starttime_file)")
+  recorded_cmd=$(cat "$(cmdline_file)")
+  now_start=$(proc_starttime "$pid") || return 1
+  now_cmd=$(proc_cmdline "$pid") || return 1
+  [[ $now_start == "$recorded_start" && $now_cmd == "$recorded_cmd" ]]
+}
+
+recorded_server_alive() {
+  local pid
+  [[ -f $(pid_file) ]] || return 1
+  pid=$(tr -d '[:space:]' < "$(pid_file)")
+  pid_alive "$pid"
 }
 
 refuse_port() {

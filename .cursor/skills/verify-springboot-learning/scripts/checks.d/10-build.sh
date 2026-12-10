@@ -23,13 +23,17 @@ xml_attr() {
 }
 
 check_c02() {
-  local reports="$REPO_ROOT/target/surefire-reports"
+  local reports="${VERIFY_SUREFIRE_DIR:-$REPO_ROOT/target/surefire-reports}"
   mkdir -p "$OUT/surefire"
   if [[ -d $reports ]]; then
     cp -a "$reports"/. "$OUT/surefire/" 2>/dev/null || true
   fi
-  local min expected_classes missing=() total=0 failures=0 errors=0 skipped=0
+  local min classes missing=() total=0 failures=0 errors=0 skipped=0
   min=$(policy_get minTests)
+  if ! classes=$(policy_array testClasses) || [[ -z $classes ]]; then
+    record C02 fail "3 classes, tests>=${min}, failures=0, errors=0, skipped=0" "testClasses empty or unreadable" "policy.json" "" "policy.json" "0"
+    return
+  fi
   while IFS= read -r class; do
     [[ -n $class ]] || continue
     local found
@@ -37,7 +41,7 @@ check_c02() {
     if [[ -z $found ]]; then
       missing+=("$class")
     fi
-  done < <(policy_array testClasses)
+  done <<< "$classes"
   local xml tests f e s
   shopt -s nullglob
   for xml in "$reports"/TEST-*.xml; do

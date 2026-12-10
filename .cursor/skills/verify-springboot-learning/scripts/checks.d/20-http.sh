@@ -3,23 +3,38 @@ register C06 http app check_c06 "GET /api/hello matches the hello JSON"
 register C07 http app check_c07 "configured port is 8080 and this run uses another port"
 register C08 http app check_c08 "GET /nope is a 404 JSON body"
 
+lesson_li_count() {
+  awk '
+    BEGIN { inlist = 0; n = 0 }
+    {
+      line = $0
+      if (!inlist && index(line, "id=\"lesson-list\"")) inlist = 1
+      if (inlist) {
+        rest = line
+        while (match(rest, /<li(>|[[:space:]])/)) {
+          n++
+          rest = substr(rest, RSTART + RLENGTH)
+        }
+        if (index(line, "</ul>")) inlist = 0
+      }
+    }
+    END { print n + 0 }
+  ' "$1"
+}
+
 check_c05() {
   http_get / root
-  local needle_id needle_empty absent
+  local needle_id needle_empty li_count
   needle_id=$(policy_get topNeedleId)
   needle_empty=$(policy_get topNeedleEmpty)
-  absent=$(policy_get topAbsent)
   local status_ok=0 ctype_ok=0 has_ok=0 absent_ok=0
   expect_status "$HTTP_STATUS" 200 && status_ok=1
   [[ $HTTP_CTYPE == *text/html* ]] && ctype_ok=1
   expect_html_has "$HTTP_BODY_FILE" "$needle_id" "$needle_empty" && has_ok=1
-  if grep -F -q -- "$absent" "$HTTP_BODY_FILE"; then
-    absent_ok=0
-  else
-    absent_ok=1
-  fi
-  local actual="status=${HTTP_STATUS} ctype=${HTTP_CTYPE} has=${has_ok} absent_li=${absent_ok}"
-  local expected="200 text/html with lesson-list and the empty message, no li"
+  li_count=$(lesson_li_count "$HTTP_BODY_FILE")
+  [[ $li_count -eq 0 ]] && absent_ok=1
+  local actual="status=${HTTP_STATUS} ctype=${HTTP_CTYPE} has=${has_ok} li=${li_count}"
+  local expected="200 text/html with an empty lesson-list"
   if [[ $status_ok -eq 1 && $ctype_ok -eq 1 && $has_ok -eq 1 && $absent_ok -eq 1 ]]; then
     record C05 pass "$expected" "$actual" "http/root.body" "" "curl /" "$HTTP_STATUS"
   else

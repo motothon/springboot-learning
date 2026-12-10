@@ -23,6 +23,11 @@ if [[ -z $port ]]; then
     exit 2
   }
 fi
+if recorded_server_alive; then
+  echo "refusing launch; recorded pid $(tr -d '[:space:]' < "$(pid_file)") is still running" >&2
+  exit 2
+fi
+clear_server_record
 refuse_port "$port" || exit $?
 
 shopt -s nullglob
@@ -42,6 +47,14 @@ jar=${jars[0]}
 if [[ ${#jars[@]} -gt 1 ]]; then
   jar=$(ls -S "${jars[@]}" | head -n 1)
 fi
+jar_mtime=$(stat -c %Y "$jar")
+jar_sha=$(git rev-parse HEAD)
+mkdir -p "$(run_dir)"
+printf 'jar=%s\nmtime=%s\nsha=%s\n' "$jar" "$jar_mtime" "$jar_sha" > "$(run_dir)/jar.txt"
+if [[ -n ${OUT:-} ]]; then
+  printf 'jar=%s\nmtime=%s\nsha=%s\n' "$jar" "$jar_mtime" "$jar_sha" > "$OUT/jar.txt"
+fi
+note_command "jar mtime=${jar_mtime} sha=${jar_sha}"
 
 mkdir -p "$(run_dir)"
 log="${OUT:-$(run_dir)}/app.log"
@@ -52,13 +65,13 @@ pid=
 cleanup_launch() {
   if [[ $ready -ne 1 && -n $pid ]]; then
     kill "$pid" 2>/dev/null || true
-    rm -f "$(pid_file)" "$(port_file)"
+    clear_server_record
   fi
 }
 trap cleanup_launch EXIT
 java -jar "$jar" --server.port="$port" > "$log" 2>&1 &
 pid=$!
-printf '%s\n' "$pid" > "$(pid_file)"
+save_server_identity "$pid"
 printf '%s\n' "$port" > "$(port_file)"
 disown "$pid" 2>/dev/null || true
 

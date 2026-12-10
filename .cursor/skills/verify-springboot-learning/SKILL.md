@@ -48,7 +48,7 @@ curl -D - http://127.0.0.1:5671/api/hello
 curl -D - http://127.0.0.1:5671/nope
 ```
 
-`GET /` is `200` `text/html`, contains `id="lesson-list"` and `レッスンはまだありません`, and has no `<li`. `GET /api/hello` is `200` `application/json` and the body is exactly `{"message":"Hello, Spring Boot!"}`. `GET /nope` is `404` and the body contains `"status":404`.
+`GET /` is `200` `text/html`, contains `id="lesson-list"` and `レッスンはまだありません`, and the lesson list contains no `li` elements. A `link` tag is not an `li`. `GET /api/hello` is `200` `application/json` and the body is exactly `{"message":"Hello, Spring Boot!"}`. `GET /nope` is `404` and the body contains `"status":404`.
 
 Expected strings, headings, the AGENTS.md line limit, and the secret-scan allowlist live in `policy.json`. `known_gap` becomes `fail` only when `strict` is `true`.
 
@@ -76,7 +76,7 @@ Capture the request and the response. A proof run leaves `VERIFY_POLICY`, `VERIF
 .cursor/skills/verify-springboot-learning/scripts/cleanup.sh
 ```
 
-`teardown.sh` signals the pid in `verification-artifacts/.run/server.pid` and no other process. `cleanup.sh` runs teardown and deletes `.run`. Evidence directories stay. Run teardown after a manual `launch.sh`. `run.sh` already tears the server down before it writes the report.
+`teardown.sh` signals the recorded pid only when its start time and command line still match the values `launch.sh` saved. A mismatch is logged and the process is left running. `launch.sh` exits 2 when that pid is still alive, and does not replace the pid file. `cleanup.sh` runs teardown and deletes `.run`. Evidence directories stay. Run teardown after a manual `launch.sh`. `run.sh` already tears the server down before it writes the report.
 
 ## Helpers
 
