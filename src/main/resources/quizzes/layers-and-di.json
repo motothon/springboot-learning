@@ -1,0 +1,23 @@
+[
+  {
+    "id": "service-owns-behavior",
+    "prompt": "このアプリで題名の検査と保存の呼び出しを置く層はどれですか。",
+    "choices": ["コントローラ", "サービス", "レッスンの HTML"],
+    "answer": 1,
+    "explanation": "TodoService が題名を検査し、TodoRepository へ保存を頼みます。TodoController は HTTP の入出力だけを行います。"
+  },
+  {
+    "id": "constructor-injection",
+    "prompt": "Spring が TodoController を作るとき、TodoService はどう渡されますか。",
+    "choices": ["コントローラが new TodoService() する", "コンストラクタの引数へ Spring が Bean を渡す", "static フィールドをコントローラが読む"],
+    "answer": 1,
+    "explanation": "TodoController のコンストラクタが TodoService を受け取ります。Spring は Bean を作るとき、その引数へ渡します。フィールド注入もできますが、このアプリはコンストラクタ注入です。"
+  },
+  {
+    "id": "repository-implementation",
+    "prompt": "データベースへの保存と検索の実装を用意するのはどれですか。",
+    "choices": ["JpaRepository を継承した TodoRepository に対して Spring Data が実装を作る", "TodoController が JDBC の接続を開く", "レッスンの HTML が INSERT を書く"],
+    "answer": 0,
+    "explanation": "TodoRepository は JpaRepository を継承したインタフェースです。Spring Data が実行時に実装を作り、コンストラクタ注入で TodoService へ渡します。"
+  }
+]

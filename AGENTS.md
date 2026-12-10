@@ -7,14 +7,16 @@
 - Maven Wrapper。Maven は 3.10.2。版は `.mvn/wrapper/maven-wrapper.properties` の `distributionUrl`
 - Thymeleaf
 - ポートは 8080。`src/main/resources/application.properties` の `server.port`
-- JPA は使わない
-- H2 は使わない
+- JPA（`spring-boot-starter-data-jpa`）。エンティティは API では返さない
+- H2 のメモリ DB。URL は `jdbc:h2:mem:learning;DB_CLOSE_DELAY=-1`。再起動すると空に戻る。H2 のコンソールは有効にしない。接続文字列にパスワードは入れない
 
 依存は次のとおり。
 
 - `org.springframework.boot:spring-boot-starter-webmvc`
 - `org.springframework.boot:spring-boot-starter-thymeleaf`
 - `org.springframework.boot:spring-boot-starter-validation`
+- `org.springframework.boot:spring-boot-starter-data-jpa`
+- `com.h2database:h2`（runtime）
 - `org.springframework.boot:spring-boot-starter-webmvc-test`（テストスコープ）
 - `org.mozilla:rhino`（テストスコープ。`lesson.js` を実行する）
 
@@ -36,7 +38,8 @@ src/main/java/com/motothon/learning/
     service/
     dto/
     lesson/
-    repository/package-info.java
+    entity/
+    repository/
     exception/package-info.java
 src/main/resources/application.properties
 src/main/resources/static/lesson.js
@@ -54,7 +57,8 @@ src/test/java/com/motothon/fixtures/
 
 - controller は薄く、コンストラクタ注入を使う
 - service が振る舞いを持つ
-- repository は永続化用で、空である
+- repository は `JpaRepository` で、ToDo を保存し検索する
+- entity は JPA のエンティティである。API の戻り値にはしない
 - dto の型は record である
 - exception は業務例外を置く。今あるのは NicknameTakenException だけである
 
@@ -73,6 +77,8 @@ src/test/java/com/motothon/fixtures/
 実行フォームは `lesson.js` が読む。`data-method` は GET、POST、PUT、DELETE。`data-path` の `{名前}` は、同じ名前の入力の値に置き換わる。`data-query="true"` の入力はクエリになる。`data-body="true"` の入力は、名前と値を JSON にまとめて `Content-Type: application/json` で送る。body の入力が無いときは body を付けない。
 
 `data-body="true"` の入力は、`data-type` が無ければ文字列である。`data-type="number"` は、空ならそのフィールドを本文に入れない。前後の空白を除いても空でなく、`Number` が有限の数になる文字列は、その数にする。それ以外は文字列のまま送る。`data-type="boolean"` はチェックボックスで、オンなら true、オフなら false である。
+
+`execute(form)` は、レッスンのページから呼んでよい公開関数である。`lesson.js` が submit をつなぐのは `#lesson-form` だけである。ほかのフォームは、ページ側で submit をつなぐ。
 
 テンプレートにクイズの問題は書かない。`lesson.js` が `data-lesson-id` を見て `section#quiz` を埋める。
 
@@ -100,7 +106,22 @@ src/test/java/com/motothon/fixtures/
 
 既存のエンドポイントとレッスン3の 4xx は `application/json` で、`timestamp`、`status`、`error`、`message`、`path` を持つ。レッスン3の `@Valid` 違反もこの形で、`message` にフィールド名と理由が入る。
 
-`application/problem+json` の ProblemDetail（`type`、`title`、`status`、`detail`、`instance`）を返すのはレッスン4の `NicknameController` だけである。`NicknameExceptionHandler` は `@RestControllerAdvice(assignableTypes = NicknameController.class)` である。検査エラーは 400、無い id は 404、同じ名前は 409 である。挨拶、クイズ、レッスン3は上の JSON のままである。
+`application/problem+json` の ProblemDetail（`type`、`title`、`status`、`detail`、`instance`）を返すのはレッスン4の `NicknameController` だけである。`NicknameExceptionHandler` は `@RestControllerAdvice(assignableTypes = NicknameController.class)` である。検査エラーは 400、無い id は 404、同じ名前は 409 である。挨拶、クイズ、レッスン3、ToDo は上の JSON のままである。
+
+## ToDo
+
+メモリ DB の ToDo。再起動すると空に戻る。返す JSON は record の DTO で、フィールドは `id`、`title`、`done`、`createdAt` である。エンティティは返さない。
+
+- `GET /api/todos` は一覧で、id の昇順。
+- `GET /api/todos/{id}` は 1 件。
+- `POST /api/todos` の本文は `{"title":"..."}`。201、`Location`、作ったものの JSON を返す。
+- `PUT /api/todos/{id}` の本文は `{"title":"..."}`。題名を変える。
+- `PUT /api/todos/{id}/done` で完了にする。`DELETE /api/todos/{id}/done` で未完了に戻す。本文は無し。
+- `DELETE /api/todos/{id}` は削除で、204 を返す。
+- 無い id は 404。不正な title は 400。title は必須で、空と空白だけは拒否し、長さは 1〜100 文字。
+- エラー JSON は `timestamp`、`status`、`error`、`message`、`path`。ProblemDetail は使わない。
+
+レッスンの実行フォームは文字列の本文だけを使う。完了と未完了は本文の無い上の 2 つで切り替える。
 
 ## 秘密情報
 
