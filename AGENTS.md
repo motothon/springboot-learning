@@ -38,7 +38,9 @@ Unix と Windows の Git Bash では次を実行する。
 bash scripts/pit-changed.sh origin/main
 ```
 
-閾値のプロパティ名は `mutationThreshold` で、初期値は 0 である。例は `./scripts/pit-changed.sh origin/main -DmutationThreshold=80` である。HTML と XML は `target/pit-reports` に出る。生き残った変異（`SURVIVED` と `NO_COVERAGE`）は、クラス、行、変異の種類で標準出力と CI のジョブサマリーに出る。この一覧には `python3` が要る。報告書は `target/pit-reports/index.html` である。
+閾値のプロパティ名は `mutationThreshold` で、初期値は 100 である。例は `./scripts/pit-changed.sh origin/main -DmutationThreshold=80` である。HTML と XML は `target/pit-reports` に出る。生き残った変異（`SURVIVED` と `NO_COVERAGE`）は、クラス、行、変異の種類で標準出力と CI のジョブサマリーに出る。この一覧には `python3` が要る。報告書は `target/pit-reports/index.html` である。
+
+テストで区別できない変異（等価変異）が出たときは、閾値を自分で下げず、その変異と理由を PR の説明に書いてリードに上げる。下げるかどうかはオーナーが決める。
 
 ## フォルダ
 

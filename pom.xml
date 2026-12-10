@@ -14,7 +14,7 @@
     <name>springboot-learning</name>
     <properties>
         <java.version>21</java.version>
-        <mutationThreshold>0</mutationThreshold>
+        <mutationThreshold>100</mutationThreshold>
     </properties>
     <dependencies>
         <dependency>
