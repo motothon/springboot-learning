@@ -14,6 +14,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import com.motothon.learning.dto.TodoResponse;
+import com.motothon.learning.dto.TodoSummary;
+import com.motothon.learning.entity.Todo;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -323,6 +326,55 @@ class TodoControllerTest {
         mockMvc.perform(get("/api/todos/{id}", doneId))
                 .andExpect(status().isNotFound());
         assertSummary(2, 1, 1);
+    }
+
+    @Test
+    void dtoLessonPageOffersCreateFindAndSummary() throws Exception {
+        MvcResult result = mockMvc.perform(get("/lessons/dto-and-entity"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertAction(html, "作成", "POST", "/api/todos", true);
+        assertAction(html, "取得", "GET", "/api/todos/{id}", false);
+        assertAction(html, "集計", "GET", "/api/todos/summary", false);
+        assertTrue(html.contains("data-lesson-id=\"dto-and-entity\""));
+        assertTrue(html.contains("id=\"result\""));
+        assertTrue(html.contains("id=\"quiz\""));
+        assertTrue(html.contains("id=\"sources\""));
+        assertTrue(html.contains("execute(form)"));
+    }
+
+    @Test
+    void dtoLessonSourcesAreEntityResponseAndSummary() throws Exception {
+        mockMvc.perform(get("/api/lessons/dto-and-entity/sources"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(3)))
+                .andExpect(jsonPath("$[0].className").value(Todo.class.getName()))
+                .andExpect(jsonPath("$[0].source").value(source("src/main/java/com/motothon/learning/entity/Todo.java")))
+                .andExpect(jsonPath("$[1].className").value(TodoResponse.class.getName()))
+                .andExpect(jsonPath("$[1].source").value(source("src/main/java/com/motothon/learning/dto/TodoResponse.java")))
+                .andExpect(jsonPath("$[2].className").value(TodoSummary.class.getName()))
+                .andExpect(jsonPath("$[2].source").value(source("src/main/java/com/motothon/learning/dto/TodoSummary.java")));
+    }
+
+    @Test
+    void dtoLessonQuizHidesAnswers() throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/lessons/dto-and-entity/quiz"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(3)))
+                .andReturn();
+        String body = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        JsonNode file = MAPPER.readTree(Path.of("src/main/resources/quizzes/dto-and-entity.json").toFile());
+        JsonNode view = MAPPER.readTree(body);
+        assertEquals(3, file.size());
+        assertFalse(body.contains("answer"));
+        assertFalse(body.contains("explanation"));
+        for (int i = 0; i < file.size(); i++) {
+            assertEquals(file.get(i).get("id").asString(), view.get(i).get("id").asString());
+            assertFalse(body.contains(file.get(i).get("explanation").asString()));
+            assertFalse(view.get(i).has("answer"));
+            assertFalse(view.get(i).has("explanation"));
+        }
     }
 
     private void assertSummary(long total, long done, long open) throws Exception {

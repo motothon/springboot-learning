@@ -1,0 +1,35 @@
+[
+  {
+    "id": "entity-getter-leaks",
+    "prompt": "Todo エンティティに、API へ出したくない項目の public getter を足して、コントローラがエンティティをそのまま返したとき、Jackson の既定の動きはどれですか。",
+    "choices": [
+      "新しい getter の値も JSON に含まれる",
+      "JPA が新しい項目を JSON から自動で隠す",
+      "Spring はエンティティを JSON にできないので 500 になる"
+    ],
+    "answer": 0,
+    "explanation": "Jackson は public な getter を JSON のプロパティにします。JPA は JSON の形を決めません。このアプリは TodoResponse に載せた項目だけを返します。"
+  },
+  {
+    "id": "lazy-after-session-closes",
+    "prompt": "このアプリは spring.jpa.open-in-view=false で、TodoService はクラス全体が @Transactional です。@OneToMany の関連（JPA の既定は遅延）を持つエンティティをコントローラが返し、JSON 化がその関連を読むとどうなりますか。",
+    "choices": [
+      "サービスメソッドの終了で永続化コンテキストが閉じているので、未初期化の遅延関連を読むと LazyInitializationException になる",
+      "Spring Boot は常に Open Session in View を有効にするため、この設定でもリクエストが終わるまで遅延読み込みは成功する",
+      "@OneToMany の既定は即時読み込みなので、関連はエンティティ取得時に必ず読み込まれ、例外は出ない"
+    ],
+    "answer": 0,
+    "explanation": "JPA で @OneToMany と @ManyToMany の既定は LAZY、@ManyToOne と @OneToOne の既定は EAGER です。open-in-view が false のとき、@Transactional なサービスメソッドを抜けるとセッションが閉じます。そのあと遅延関連を触ると LazyInitializationException です。今の Todo には関連が無いので、今の項目だけではこの例外は起きません。"
+  },
+  {
+    "id": "summary-is-a-dto",
+    "prompt": "GET /api/todos/summary が返すものはどれですか。",
+    "choices": [
+      "total、done、open の 3 つの件数。エンティティは含まない。0 件のときは 3 つとも 0",
+      "保存されている Todo エンティティの配列",
+      "done が true の Todo だけをエンティティのまま返す"
+    ],
+    "answer": 0,
+    "explanation": "集計は TodoService が件数を計算し、record の TodoSummary で返します。コントローラはエンティティを返しません。"
+  }
+]

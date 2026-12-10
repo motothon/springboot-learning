@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${lesson.title}">DTO とエンティティ</title>
+    <script src="/lesson.js" defer></script>
+</head>
+<body th:data-lesson-id="${lesson.id().value()}">
+    <h1 th:text="${lesson.title}">DTO とエンティティ</h1>
+    <p th:text="${lesson.summary}">エンティティをそのまま返さず、DTO で API の形を決めます。</p>
+    <p>エンティティから TodoResponse への変換は、TodoResponse.from の1つのメソッドです。件数は TodoService.summarize が計算し、TodoSummary で返します。</p>
+    <p>TodoSummary の項目は total、done、open です。エンティティは含みません。0 件のときは 3 つとも 0 です。</p>
+    <p>エンティティをそのまま返すと、API に出したくない public getter も JSON になります。Jackson は public な getter を JSON のプロパティにします。JPA はその項目を JSON から隠しません。</p>
+    <p>列を足す、または列に対応する getter の名前を変えると、エンティティを返している JSON も変わります。DTO を返すと、API の形は DTO の項目のままです。</p>
+    <p>このアプリは spring.jpa.open-in-view=false です。TodoService はクラス全体が @Transactional なので、サービスメソッドが終わると永続化コンテキストが閉じます。</p>
+    <p>@OneToMany と @ManyToMany の既定は LAZY です。JSON を書くときに未初期化の遅延関連を読むと LazyInitializationException になります。@ManyToOne と @OneToOne の既定は EAGER です。</p>
+    <p>今の Todo には関連が無いので、今の項目だけではこの例外は起きません。</p>
+    <form data-method="POST" data-path="/api/todos">
+        <label for="create-title">title</label>
+        <input id="create-title" name="title" value="牛乳を買う" data-body="true">
+        <button type="submit">作成</button>
+    </form>
+    <form data-method="GET" data-path="/api/todos/{id}">
+        <label for="find-id">id</label>
+        <input id="find-id" name="id" value="1">
+        <button type="submit">取得</button>
+    </form>
+    <form data-method="GET" data-path="/api/todos/summary">
+        <button type="submit">集計</button>
+    </form>
+    <pre id="result"></pre>
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            document.querySelectorAll("form[data-method]").forEach((form) => {
+                if (form.getAttribute("id") === "lesson-form") {
+                    return;
+                }
+                form.addEventListener("submit", (event) => {
+                    event.preventDefault();
+                    execute(form);
+                });
+            });
+        });
+    </script>
+    <section th:replace="~{fragments/quiz :: quiz}"></section>
+    <section th:replace="~{fragments/sources :: sources}"></section>
+</body>
+</html>
