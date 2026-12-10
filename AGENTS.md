@@ -40,6 +40,7 @@ src/main/java/com/motothon/learning/
     exception/package-info.java
 src/main/resources/application.properties
 src/main/resources/static/lesson.js
+src/main/resources/quizzes/
 src/main/resources/templates/index.html
 src/main/resources/templates/lessons/
 src/main/resources/templates/fragments/
@@ -59,15 +60,39 @@ src/test/java/com/motothon/fixtures/
 
 ## レッスン
 
-レッスンを足すときは、`Lesson` を実装した `@Component` を 1 つ足す。`templates/lessons/{id}.html` も足す。カタログ、`HomeController`、`LessonPageController`、`LessonSourceController` は編集しない。
+レッスンを足すときは、次の 3 つだけを足す。共通ファイルは編集しない。
+
+- `Lesson` を実装した `@Component`
+- `templates/lessons/{id}.html`。`body` に `th:data-lesson-id` を付け、`fragments/quiz :: quiz` と `fragments/sources :: sources` を `th:replace` する
+- クイズを出すなら `quizzes/{id}.json`。ファイルが無いレッスンはクイズなし
 
 `Lesson` は id、order、title、summary、`sourceClasses` を返す。id はケバブケースの `LessonId` である。
 
-ページは `GET /lessons/{id}` である。ソースは `GET /api/lessons/{id}/sources` である。返すクラスは、そのレッスンの `sourceClasses` だけである。
+ページは `GET /lessons/{id}` である。ソースは `GET /api/lessons/{id}/sources` である。返すクラスは、そのレッスンの `sourceClasses` だけである。クイズのクラスは `sourceClasses` に入れない。
 
 実行フォームは `lesson.js` が読む。`data-method` は GET、POST、PUT、DELETE。`data-path` の `{名前}` は、同じ名前の入力の値に置き換わる。`data-query="true"` の入力はクエリになる。`data-body="true"` の入力は、名前と値を JSON にまとめて `Content-Type: application/json` で送る。body の入力が無いときは body を付けない。
 
-クイズの枠は `fragments/quiz.html` の `section#quiz` である。レッスンを足すとき、この枠にクイズの中身は置かない。
+テンプレートにクイズの問題は書かない。`lesson.js` が `data-lesson-id` を見て `section#quiz` を埋める。
+
+## クイズ
+
+ファイルは `src/main/resources/quizzes/{lessonId}.json` で、中身は配列である。要素のフィールドは次のとおり。
+
+- `id`。レッスン内で一意なケバブケース
+- `prompt`。問題文
+- `choices`。選択肢。2 つ以上
+- `answer`。正解の番号。0 から始まり、最後の選択肢の番号まで
+- `explanation`。解説
+
+起動時に中身を確かめる。次のどれかなら起動しない。選択肢が 2 つ未満、`answer` が範囲外、`id` の重複、ファイル名に対応するレッスンが無い、JSON が壊れている。
+
+`GET /api/lessons/{id}/quiz` は `id`、`prompt`、`choices` だけの配列を返す。`answer` と `explanation` は返さない。レッスンが無いときは 404。ファイルが無いときは `[]`。
+
+`POST /api/lessons/{id}/quiz/answers` の本文は `{"answers":[{"id":"...","choice":0}]}` である。返す JSON は `correctCount`、`questionCount`、`results` である。`results` の要素は `id`、`correct`、`explanation` で、ファイルの並び順である。未回答は不正解で、解説は返す。正解の番号は返さない。`choice` が無い要素は 400 である。
+
+次は 400 である。範囲外の `choice`（-1 と、選択肢の数と同じ値）、無い問題 `id`、同じ `id` が 2 回、壊れた JSON。本文は既存の 400 と同じ JSON で、`timestamp`、`status`、`error`、`message`、`path` を持つ。レッスンが無い POST は 404。
+
+画面は `section#quiz` に選択肢と「採点」ボタンを出す。採点は `fetch` でその POST を送る。結果に正解数と、問題ごとの正誤と解説を出す。4xx のときはステータスと本文を出す。ファイルが無いときは「クイズはまだありません」と出す。
 
 ## 秘密情報
 
