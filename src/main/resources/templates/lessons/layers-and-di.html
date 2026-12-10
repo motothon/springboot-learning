@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${lesson.title}">レイヤー構成と DI</title>
+    <script src="/lesson.js" defer></script>
+</head>
+<body th:data-lesson-id="${lesson.id().value()}">
+    <h1 th:text="${lesson.title}">レイヤー構成と DI</h1>
+    <p th:text="${lesson.summary}">コントローラ、サービス、リポジトリに役割を分けます。</p>
+    <p>TodoController が HTTP を受けます。TodoService が題名の検査と完了の切り替えを行います。TodoRepository が保存と検索を行います。</p>
+    <p>Spring は TodoController のコンストラクタへ TodoService を渡します。サービスもコンストラクタで TodoRepository を受け取ります。</p>
+    <p>題名は1文字以上100文字以下です。空と空白だけは 400 です。無い id は 404 です。</p>
+    <form id="lesson-form" data-method="GET" data-path="/api/todos">
+        <button type="submit">一覧</button>
+    </form>
+    <form data-method="POST" data-path="/api/todos">
+        <label for="create-title">title</label>
+        <input id="create-title" name="title" value="牛乳を買う" data-body="true">
+        <button type="submit">作成</button>
+    </form>
+    <form data-method="PUT" data-path="/api/todos/{id}">
+        <label for="rename-id">id</label>
+        <input id="rename-id" name="id" value="1">
+        <label for="rename-title">title</label>
+        <input id="rename-title" name="title" value="手紙を出す" data-body="true">
+        <button type="submit">変更</button>
+    </form>
+    <form data-method="PUT" data-path="/api/todos/{id}/done">
+        <label for="done-id">id</label>
+        <input id="done-id" name="id" value="1">
+        <button type="submit">完了</button>
+    </form>
+    <form data-method="DELETE" data-path="/api/todos/{id}/done">
+        <label for="undone-id">id</label>
+        <input id="undone-id" name="id" value="1">
+        <button type="submit">未完了</button>
+    </form>
+    <form data-method="DELETE" data-path="/api/todos/{id}">
+        <label for="delete-id">id</label>
+        <input id="delete-id" name="id" value="1">
+        <button type="submit">削除</button>
+    </form>
+    <pre id="result"></pre>
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            document.querySelectorAll("form[data-method]").forEach((form) => {
+                if (form.getAttribute("id") === "lesson-form") {
+                    return;
+                }
+                form.addEventListener("submit", (event) => {
+                    event.preventDefault();
+                    execute(form);
+                });
+            });
+        });
+    </script>
+    <section th:replace="~{fragments/quiz :: quiz}"></section>
+    <section th:replace="~{fragments/sources :: sources}"></section>
+</body>
+</html>
