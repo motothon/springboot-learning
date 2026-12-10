@@ -27,6 +27,19 @@ mvnw.cmd -B verify
 mvnw.cmd spring-boot:run
 ```
 
+PIT（変異テスト）は、追加または変更した本番クラスの境目や分岐のテスト漏れを見る。`./mvnw -B verify` では動かない。
+
+`scripts/pit-changed.sh <ベース>` が対象を決める。見るのはコミット済みの `HEAD` とベースの三点差分で、`src/main/java` の追加、変更、改名後の `.java` だけである。テスト、テンプレート、JSON、JS、削除だけのファイルは入らない。0 件なら成功して終わる。未コミットの変更は見ない。
+
+Unix と Windows の Git Bash では次を実行する。
+
+```
+./scripts/pit-changed.sh origin/main
+bash scripts/pit-changed.sh origin/main
+```
+
+閾値のプロパティ名は `mutationThreshold` で、初期値は 0 である。例は `./scripts/pit-changed.sh origin/main -DmutationThreshold=80` である。HTML と XML は `target/pit-reports` に出る。生き残った変異（`SURVIVED` と `NO_COVERAGE`）は、クラス、行、変異の種類で標準出力と CI のジョブサマリーに出る。この一覧には `python3` が要る。報告書は `target/pit-reports/index.html` である。
+
 ## フォルダ
 
 ```
@@ -47,6 +60,7 @@ src/main/resources/templates/fragments/
 src/test/java/com/motothon/learning/controller/
 src/test/java/com/motothon/learning/service/
 src/test/java/com/motothon/fixtures/
+scripts/pit-changed.sh
 .github/workflows/ci.yml
 ```
 

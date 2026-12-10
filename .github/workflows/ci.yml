@@ -23,3 +23,34 @@ jobs:
 
       - name: Verify
         run: ./mvnw -B verify
+
+  mutation:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Temurin 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Fetch base ref
+        run: git fetch --no-tags origin "${{ github.base_ref }}"
+
+      - name: Mutation test changed classes
+        run: ./scripts/pit-changed.sh "origin/${{ github.base_ref }}"
+
+      - name: Upload PIT reports
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: pit-reports
+          path: target/pit-reports/
+          if-no-files-found: ignore
