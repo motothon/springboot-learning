@@ -9,7 +9,10 @@
     <section id="lessons">
         <h2>レッスン一覧</h2>
         <ul id="lesson-list">
-            <li th:each="lesson : ${lessons}" th:text="${lesson}"></li>
+            <li th:each="lesson : ${lessons}">
+                <a th:href="@{|/lessons/${lesson.id().value()}|}" th:text="${lesson.title()}"></a>
+                <span th:text="${lesson.summary()}"></span>
+            </li>
         </ul>
         <p th:if="${#lists.isEmpty(lessons)}">レッスンはまだありません</p>
     </section>
