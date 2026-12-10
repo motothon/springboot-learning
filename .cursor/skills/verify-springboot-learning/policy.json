@@ -1,0 +1,22 @@
+{
+  "strict": false,
+  "helloBody": "{\"message\":\"Hello, Spring Boot!\"}",
+  "agentsMaxLines": 150,
+  "bootVersion": "4.2.0",
+  "javaVersion": "21",
+  "defaultPort": "8080",
+  "distributionUrl": "apache-maven-3.10.2",
+  "minTests": 3,
+  "temurinUrl": "https://adoptium.net/temurin/releases/?version=21&os=windows",
+  "gitUrl": "https://git-scm.com/download/win",
+  "notFoundNeedle": "\"status\":404",
+  "topNeedleId": "id=\"lesson-list\"",
+  "topNeedleEmpty": "レッスンはまだありません",
+  "topAbsent": "<li",
+  "agentsHeadings": ["スタック", "コマンド", "フォルダ", "レイヤ", "秘密情報"],
+  "agentsNeedles": ["Java 21", "4.2.0", "8080"],
+  "readmeHeadings": ["JDK 21 をインストールする", "Git for Windows をインストールする", "リポジトリをクローンする", "アプリを起動する", "ブラウザで開く", "アプリを止める", "ポートを変える", "テストを実行する"],
+  "readmeSnippets": ["mvnw.cmd spring-boot:run", "http://localhost:8080", "Ctrl+C", "server.port"],
+  "testClasses": ["HomeControllerTest", "HelloControllerTest", "HelloServiceTest"],
+  "secretAllowlist": ["mvnw:MVNW_PASSWORD", "mvnw.cmd:MVNW_PASSWORD"]
+}
