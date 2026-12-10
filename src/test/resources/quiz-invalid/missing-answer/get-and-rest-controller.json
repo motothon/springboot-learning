@@ -1,0 +1,8 @@
+[
+  {
+    "id": "missing-answer",
+    "prompt": "range",
+    "choices": ["a", "b"],
+    "explanation": "because"
+  }
+]

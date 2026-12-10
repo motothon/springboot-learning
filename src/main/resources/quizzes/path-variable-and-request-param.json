@@ -1,0 +1,23 @@
+[
+  {
+    "id": "path-variable",
+    "prompt": "/api/greetings/太郎 の「太郎」をメソッド引数にするアノテーションはどれですか。",
+    "choices": ["@PathVariable", "@RequestParam", "@RequestBody"],
+    "answer": 0,
+    "explanation": "@PathVariable がパスの途中の値を引数にします。GreetingController の name がそれです。"
+  },
+  {
+    "id": "request-param",
+    "prompt": "?lang=en の en を受け取るアノテーションはどれですか。",
+    "choices": ["@PathVariable", "@RequestBody", "@RequestParam"],
+    "answer": 2,
+    "explanation": "@RequestParam がクエリの値を受けます。lang は GreetingController の @RequestParam です。"
+  },
+  {
+    "id": "default-lang",
+    "prompt": "このアプリで /api/greetings/{name} の lang を省略するとどうなりますか。",
+    "choices": ["400 になる", "ja として挨拶する", "en として挨拶する"],
+    "answer": 1,
+    "explanation": "lang が null のとき GreetingController は ja にします。ja と en 以外を渡すと 400 です。"
+  }
+]

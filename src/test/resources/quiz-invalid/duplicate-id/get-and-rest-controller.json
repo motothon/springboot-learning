@@ -1,0 +1,16 @@
+[
+  {
+    "id": "same-id",
+    "prompt": "first",
+    "choices": ["a", "b"],
+    "answer": 0,
+    "explanation": "because"
+  },
+  {
+    "id": "same-id",
+    "prompt": "second",
+    "choices": ["a", "b"],
+    "answer": 1,
+    "explanation": "because"
+  }
+]

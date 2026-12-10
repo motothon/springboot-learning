@@ -1,0 +1,23 @@
+[
+  {
+    "id": "get-mapping",
+    "prompt": "HTTP の GET をメソッドに割り当てるアノテーションはどれですか。",
+    "choices": ["@GetMapping", "@PostMapping", "@RequestParam"],
+    "answer": 0,
+    "explanation": "@GetMapping が GET をそのメソッドに割り当てます。HelloController の hello は @GetMapping(\"/api/hello\") です。"
+  },
+  {
+    "id": "rest-controller-json",
+    "prompt": "@RestController を付けたメソッドが HelloResponse を返すと、クライアントが受け取るものはどれですか。",
+    "choices": ["ビュー名として探した HTML", "空の本文", "戻り値を JSON にした本文"],
+    "answer": 2,
+    "explanation": "@RestController は戻り値をレスポンス本文にします。HelloResponse は {\"message\":\"Hello, Spring Boot!\"} になります。テンプレートは使いません。"
+  },
+  {
+    "id": "hello-message",
+    "prompt": "このアプリの GET /api/hello が返す message はどれですか。",
+    "choices": ["こんにちは", "Hello, Spring Boot!", "Hello, Ada"],
+    "answer": 1,
+    "explanation": "HelloService が HelloResponse(\"Hello, Spring Boot!\") を返します。"
+  }
+]

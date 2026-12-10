@@ -1,0 +1,9 @@
+[
+  {
+    "id": "blank-explanation",
+    "prompt": "which",
+    "choices": ["a", "b"],
+    "answer": 0,
+    "explanation": ""
+  }
+]
