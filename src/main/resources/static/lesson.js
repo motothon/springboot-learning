@@ -9,6 +9,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
     loadSources();
+    loadQuiz();
 });
 
 function execute(form) {
@@ -109,4 +110,102 @@ function loadSources() {
         .catch((error) => {
             list.textContent = "ソースの取得に失敗しました (" + error + ")";
         });
+}
+
+function loadQuiz() {
+    const slot = document.getElementById("quiz-body");
+    const lessonId = document.body && document.body.dataset ? document.body.dataset.lessonId : "";
+    if (!slot || !lessonId) {
+        return;
+    }
+    const url = "/api/lessons/" + encodeURIComponent(lessonId) + "/quiz";
+    fetch(url)
+        .then((response) => response.text().then((text) => {
+            if (!response.ok) {
+                showQuizError(response.status, text);
+                return;
+            }
+            const questions = JSON.parse(text);
+            if (!questions.length) {
+                slot.textContent = "クイズはまだありません";
+                return;
+            }
+            renderQuiz(slot, lessonId, questions);
+        }))
+        .catch((error) => {
+            showQuizError(0, String(error));
+        });
+}
+
+function renderQuiz(slot, lessonId, questions) {
+    const form = document.createElement("form");
+    form.id = "quiz-form";
+    questions.forEach((question) => {
+        const fieldset = document.createElement("fieldset");
+        const legend = document.createElement("legend");
+        legend.textContent = question.prompt;
+        fieldset.append(legend);
+        question.choices.forEach((choice, index) => {
+            const label = document.createElement("label");
+            const input = document.createElement("input");
+            input.type = "radio";
+            input.name = question.id;
+            input.value = String(index);
+            label.append(input, document.createTextNode(choice));
+            fieldset.append(label);
+        });
+        form.append(fieldset);
+    });
+    const button = document.createElement("button");
+    button.type = "submit";
+    button.textContent = "採点";
+    form.append(button);
+    form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        submitQuiz(form, lessonId, questions);
+    });
+    slot.textContent = "";
+    slot.append(form);
+}
+
+function submitQuiz(form, lessonId, questions) {
+    const answers = [];
+    questions.forEach((question) => {
+        const selected = form.querySelector('input[name="' + question.id + '"]:checked');
+        if (selected) {
+            answers.push({id: question.id, choice: Number(selected.value)});
+        }
+    });
+    const url = "/api/lessons/" + encodeURIComponent(lessonId) + "/quiz/answers";
+    fetch(url, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({answers: answers})
+    }).then((response) => response.text().then((text) => {
+        if (!response.ok) {
+            showQuizError(response.status, text);
+            return;
+        }
+        showGrade(JSON.parse(text));
+    })).catch((error) => {
+        showQuizError(0, String(error));
+    });
+}
+
+function showGrade(grade) {
+    document.getElementById("quiz-error").textContent = "";
+    const score = document.getElementById("quiz-score");
+    score.textContent = "";
+    const summary = document.createElement("p");
+    summary.textContent = grade.correctCount + " / " + grade.questionCount;
+    score.append(summary);
+    grade.results.forEach((item) => {
+        const line = document.createElement("p");
+        line.textContent = (item.correct ? "正解" : "不正解") + " " + item.explanation;
+        score.append(line);
+    });
+}
+
+function showQuizError(status, text) {
+    document.getElementById("quiz-error").textContent = String(status) + "\n" + text;
 }
