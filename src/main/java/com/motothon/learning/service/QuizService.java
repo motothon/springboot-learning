@@ -60,6 +60,9 @@ public class QuizService {
         }
         Map<String, Integer> selected = new LinkedHashMap<>();
         for (QuizAnswer answer : submission.answers()) {
+            if (answer == null) {
+                throw new IllegalArgumentException("choice がありません");
+            }
             if (answer.id() == null || answer.id().isBlank()) {
                 throw new IllegalArgumentException("問題 id がありません");
             }
