@@ -1,0 +1,35 @@
+[
+  {
+    "id": "advice-is-scoped",
+    "prompt": "このアプリで ProblemDetail が返るのはどのリクエストですか。",
+    "choices": [
+      "すべてのコントローラ",
+      "NicknameController だけ",
+      "クイズの POST だけ"
+    ],
+    "answer": 1,
+    "explanation": "NicknameExceptionHandler は @RestControllerAdvice(assignableTypes = NicknameController.class) です。挨拶やクイズの 400 と 404 は timestamp、status、error、message、path の JSON のままです。"
+  },
+  {
+    "id": "problem-json-fields",
+    "prompt": "レッスン4の入力エラーの Content-Type と本文はどれですか。",
+    "choices": [
+      "application/json で timestamp と error",
+      "application/problem+json で type、title、status、detail、instance",
+      "text/plain でメッセージだけ"
+    ],
+    "answer": 1,
+    "explanation": "ProblemDetail の Content-Type は application/problem+json です。type、title、status、detail、instance を返します。検査エラーは 400、無い id は 404、同じ名前の再登録は 409 です。"
+  },
+  {
+    "id": "blank-versus-taken",
+    "prompt": "名前が空のときと、すでに使われている名前のときの違いはどれですか。",
+    "choices": [
+      "どちらも 409",
+      "空の名前は 400、使用中の名前は 409",
+      "どちらも 404"
+    ],
+    "answer": 1,
+    "explanation": "@NotBlank に反する空の名前はメソッドの前に 400 です。検査を通ったあと同じ名前があると NicknameTakenException になり、409 です。"
+  }
+]

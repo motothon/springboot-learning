@@ -41,7 +41,19 @@ class QuizScriptTest {
     @Test
     void showGradeShowsScoreMarksAndExplanations() throws Exception {
         String report = run("grade");
-        assertTrue(report.contains("lines=1 / 3|正解 because-get|不正解 because-rest"), report);
+        assertEquals("1 / 3|正解 because-get|不正解 because-rest", line(report, "lines"));
+        assertEquals("", line(report, "error"));
+        assertFalse(report.contains("古いエラー"));
+        assertFalse(report.contains("古い結果"));
+    }
+
+    @Test
+    void showGradeClearsPreviousErrorAndScore() throws Exception {
+        String report = run("clear");
+        assertEquals("", line(report, "error"));
+        assertEquals("1 / 3|正解 because-get|不正解 because-rest", line(report, "lines"));
+        assertFalse(report.contains("古いエラー"), report);
+        assertFalse(report.contains("古い結果"), report);
     }
 
     @Test
@@ -186,7 +198,25 @@ class QuizScriptTest {
                 return later(response);
               };
               loadQuiz();
+              if (name === "clear") {
+                nodes["quiz-error"].textContent = "古いエラー";
+                var stale = document.createElement("p");
+                stale.textContent = "古い結果";
+                nodes["quiz-score"].append(stale);
+                showGrade({
+                  correctCount: 1,
+                  questionCount: 3,
+                  results: [
+                    {id: "get-mapping", correct: true, explanation: "because-get"},
+                    {id: "rest-controller-json", correct: false, explanation: "because-rest"}
+                  ]
+                });
+              }
               if (name === "grade") {
+                nodes["quiz-error"].textContent = "古いエラー";
+                var stale = element("p");
+                stale.textContent = "古い結果";
+                nodes["quiz-score"].append(stale);
                 showGrade({
                   correctCount: 1,
                   questionCount: 3,

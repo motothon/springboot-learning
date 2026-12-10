@@ -54,13 +54,38 @@ function buildLessonRequest(form) {
             params.append(field.name, field.value);
         }
         if (field.dataset.body === "true") {
-            payload[field.name] = field.value;
+            const typed = typedBodyValue(field);
+            if (!typed.omit) {
+                payload[field.name] = typed.value;
+            }
             hasBody = true;
         }
     });
     const query = params.toString();
     const url = query === "" ? path : path + (path.includes("?") ? "&" : "?") + query;
     return {ok: true, method: method, url: url, body: hasBody ? JSON.stringify(payload) : null};
+}
+
+function typedBodyValue(field) {
+    const kind = field.dataset.type;
+    if (kind === "number") {
+        return typedNumber(field.value);
+    }
+    if (kind === "boolean") {
+        return {omit: false, value: field.checked === true};
+    }
+    return {omit: false, value: field.value};
+}
+
+function typedNumber(raw) {
+    if (raw === "") {
+        return {omit: true};
+    }
+    const numeric = Number(raw);
+    if (raw.trim() !== "" && Number.isFinite(numeric)) {
+        return {omit: false, value: numeric};
+    }
+    return {omit: false, value: raw};
 }
 
 function encodePathPiece(raw) {
