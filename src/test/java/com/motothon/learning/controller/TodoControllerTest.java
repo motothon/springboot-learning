@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -27,6 +28,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.RequestBuilder;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -184,6 +186,21 @@ class TodoControllerTest {
     }
 
     @Test
+    void renameTitleBoundaries() throws Exception {
+        long id = created("元の題名").get("id").asLong();
+        assertRenameRejected(id, "", "元の題名");
+        assertRenameRejected(id, " ", "元の題名");
+        assertRenameRejected(id, "\t", "元の題名");
+        assertRenameRejected(id, "\n", "元の題名");
+        assertRenameRejected(id, "\u3000", "元の題名");
+        assertRenameRejected(id, "a".repeat(101), "元の題名");
+        assertRenameRejectedRaw(id, "{\"title\":null}", "元の題名");
+        assertRenameRejectedRaw(id, "{}", "元の題名");
+        assertRenameAccepted(id, "a");
+        assertRenameAccepted(id, "a".repeat(100));
+    }
+
+    @Test
     void missingIdIsNotFound() throws Exception {
         assertMissing(get("/api/todos/{id}", MISSING_ID));
         assertMissing(put("/api/todos/{id}", MISSING_ID)
@@ -213,21 +230,13 @@ class TodoControllerTest {
                 .andExpect(status().isOk())
                 .andReturn();
         String html = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertAction(html, "一覧", "GET", "/api/todos", false);
+        assertAction(html, "作成", "POST", "/api/todos", true);
+        assertAction(html, "変更", "PUT", "/api/todos/{id}", true);
+        assertAction(html, "完了", "PUT", "/api/todos/{id}/done", false);
+        assertAction(html, "未完了", "DELETE", "/api/todos/{id}/done", false);
+        assertAction(html, "削除", "DELETE", "/api/todos/{id}", false);
         assertTrue(html.contains("data-lesson-id=\"layers-and-di\""));
-        assertTrue(html.contains("data-method=\"GET\""));
-        assertTrue(html.contains("data-path=\"/api/todos\""));
-        assertTrue(html.contains("data-method=\"POST\""));
-        assertTrue(html.contains("data-method=\"PUT\""));
-        assertTrue(html.contains("data-path=\"/api/todos/{id}\""));
-        assertTrue(html.contains("data-path=\"/api/todos/{id}/done\""));
-        assertTrue(html.contains("data-method=\"DELETE\""));
-        assertTrue(html.contains("data-body=\"true\""));
-        assertTrue(html.contains(">一覧</button>"));
-        assertTrue(html.contains(">作成</button>"));
-        assertTrue(html.contains(">変更</button>"));
-        assertTrue(html.contains(">完了</button>"));
-        assertTrue(html.contains(">未完了</button>"));
-        assertTrue(html.contains(">削除</button>"));
         assertTrue(html.contains("id=\"result\""));
         assertTrue(html.contains("id=\"quiz\""));
         assertTrue(html.contains("id=\"sources\""));
@@ -286,6 +295,26 @@ class TodoControllerTest {
                 .andExpect(jsonPath("$.done").value(false));
     }
 
+    private void assertRenameAccepted(long id, String title) throws Exception {
+        mockMvc.perform(put("/api/todos/{id}", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(titleJson(title)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value(title));
+    }
+
+    private void assertRenameRejected(long id, String title, String unchanged) throws Exception {
+        assertRenameRejectedRaw(id, titleJson(title), unchanged);
+    }
+
+    private void assertRenameRejectedRaw(long id, String json, String unchanged) throws Exception {
+        HttpResponse<String> response = http.send(putRaw("/api/todos/" + id, json), text());
+        assertEquals(400, response.statusCode(), json + " -> " + response.body());
+        mockMvc.perform(get("/api/todos/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value(unchanged));
+    }
+
     private void assertBadTitle(String title) throws Exception {
         assertBadRaw(titleJson(title));
     }
@@ -302,8 +331,34 @@ class TodoControllerTest {
         assertTrue(body.get("message").asString().contains("title は1文字以上100文字以下です"));
     }
 
-    private void assertMissing(org.springframework.test.web.servlet.RequestBuilder request) throws Exception {
+    private void assertMissing(RequestBuilder request) throws Exception {
         mockMvc.perform(request).andExpect(status().isNotFound());
+    }
+
+    private static void assertAction(String html, String button, String method, String path, boolean body) {
+        String form = formFor(html, button);
+        assertEquals(method, attr(form, "data-method"), button);
+        assertEquals(path, attr(form, "data-path"), button);
+        assertEquals(body, form.contains("data-body=\"true\""), button);
+    }
+
+    private static String formFor(String html, String button) {
+        String marker = ">" + button + "</button>";
+        int buttonAt = html.indexOf(marker);
+        assertTrue(buttonAt >= 0, button);
+        int formStart = html.lastIndexOf("<form", buttonAt);
+        int formEnd = html.indexOf("</form>", buttonAt);
+        assertTrue(formStart >= 0 && formEnd > formStart, button);
+        return html.substring(formStart, formEnd);
+    }
+
+    private static String attr(String form, String name) {
+        String key = name + "=\"";
+        int start = form.indexOf(key);
+        assertTrue(start >= 0, form);
+        int valueStart = start + key.length();
+        int valueEnd = form.indexOf('"', valueStart);
+        return form.substring(valueStart, valueEnd);
     }
 
     private static void assertFields(JsonNode item) {
@@ -321,9 +376,17 @@ class TodoControllerTest {
     }
 
     private HttpRequest postRaw(String path, String json) {
+        return jsonRequest(path, "POST", json);
+    }
+
+    private HttpRequest putRaw(String path, String json) {
+        return jsonRequest(path, "PUT", json);
+    }
+
+    private HttpRequest jsonRequest(String path, String method, String json) {
         return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
                 .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
+                .method(method, HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
                 .build();
     }
 
@@ -336,7 +399,7 @@ class TodoControllerTest {
     }
 
     private static String titleJson(String title) throws Exception {
-        return MAPPER.writeValueAsString(java.util.Map.of("title", title));
+        return MAPPER.writeValueAsString(Map.of("title", title));
     }
 
     private static String source(String relative) throws Exception {

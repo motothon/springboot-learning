@@ -76,6 +76,8 @@ src/test/java/com/motothon/fixtures/
 
 実行フォームは `lesson.js` が読む。`data-method` は GET、POST、PUT、DELETE。`data-path` の `{名前}` は、同じ名前の入力の値に置き換わる。`data-query="true"` の入力はクエリになる。`data-body="true"` の入力は、名前と値を JSON にまとめて `Content-Type: application/json` で送る。body の入力が無いときは body を付けない。
 
+`execute(form)` は、レッスンのページから呼んでよい公開関数である。`lesson.js` が submit をつなぐのは `#lesson-form` だけである。ほかのフォームは、ページ側で submit をつなぐ。
+
 テンプレートにクイズの問題は書かない。`lesson.js` が `data-lesson-id` を見て `section#quiz` を埋める。
 
 ## クイズ
