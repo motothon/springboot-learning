@@ -13,12 +13,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.core.JacksonException;
 
 @RestController
 public class PracticeLogController {
@@ -42,11 +44,36 @@ public class PracticeLogController {
         for (FieldError error : ex.getBindingResult().getFieldErrors()) {
             message.add(error.getField() + ": " + error.getDefaultMessage());
         }
+        return error(message.toString(), request);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, Object>> unreadable(HttpMessageNotReadableException ex, HttpServletRequest request) {
+        return error(unreadableMessage(ex), request);
+    }
+
+    private static String unreadableMessage(HttpMessageNotReadableException ex) {
+        Throwable cause = ex.getMostSpecificCause();
+        if (cause instanceof JacksonException jackson) {
+            String field = null;
+            for (JacksonException.Reference reference : jackson.getPath()) {
+                if (reference.getPropertyName() != null) {
+                    field = reference.getPropertyName();
+                }
+            }
+            if (field != null) {
+                return field + ": 数値ではありません";
+            }
+        }
+        return "本文を読めません";
+    }
+
+    private static ResponseEntity<Map<String, Object>> error(String message, HttpServletRequest request) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("timestamp", Instant.now().toString());
         body.put("status", 400);
         body.put("error", "Bad Request");
-        body.put("message", message.toString());
+        body.put("message", message);
         body.put("path", request.getRequestURI());
         return ResponseEntity.badRequest().contentType(MediaType.APPLICATION_JSON).body(body);
     }

@@ -91,6 +91,7 @@ class PracticeLogControllerTest {
     void nonNumericMinutesUsesTheExistingErrorShape() throws Exception {
         HttpResponse<String> response = postRaw("{\"title\":\"メモ\",\"minutes\":\"abc\",\"published\":false}");
         JsonNode body = oldError(response);
+        assertTrue(body.get("message").asString().contains("minutes"), response.body());
         assertTrue(body.get("path").asString().contains("/api/practice-logs"), response.body());
     }
 
