@@ -39,6 +39,12 @@ class QuizScriptTest {
     }
 
     @Test
+    void showGradeShowsScoreMarksAndExplanations() throws Exception {
+        String report = run("grade");
+        assertTrue(report.contains("lines=1 / 3|正解 because-get|不正解 because-rest"), report);
+    }
+
+    @Test
     void badStatusShowsStatusAndBody() throws Exception {
         String report = run("error");
         assertTrue(report.contains("error=400\n{\"status\":400,\"detail\":\"選択肢の番号が範囲外です\"}"));
@@ -180,6 +186,16 @@ class QuizScriptTest {
                 return later(response);
               };
               loadQuiz();
+              if (name === "grade") {
+                showGrade({
+                  correctCount: 1,
+                  questionCount: 3,
+                  results: [
+                    {id: "get-mapping", correct: true, explanation: "because-get"},
+                    {id: "rest-controller-json", correct: false, explanation: "because-rest"}
+                  ]
+                });
+              }
               if (name === "submit" || name === "error") {
                 var form = nodes["quiz-body"].children[0];
                 var checked = false;
@@ -193,11 +209,16 @@ class QuizScriptTest {
               }
               var radios = 0;
               var button = "";
+              var lines = [];
               walk(nodes["quiz-body"], function(node) {
                 if (node.tagName === "input" && node.type === "radio") radios++;
                 if (node.tagName === "button") button = node.textContent;
               });
+              walk(nodes["quiz-score"], function(node) {
+                if (node.tagName === "p") lines.push(node.textContent);
+              });
               return "body=" + nodes["quiz-body"].textContent
+                + "\\nlines=" + lines.join("|")
                 + "\\nerror=" + nodes["quiz-error"].textContent
                 + "\\nbutton=" + button
                 + "\\nradios=" + radios

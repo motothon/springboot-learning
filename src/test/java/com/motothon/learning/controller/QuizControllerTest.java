@@ -198,6 +198,16 @@ class QuizControllerTest {
     }
 
     @Test
+    void nullAnswerElementsAreBadRequest() throws Exception {
+        for (String answers : List.of("[null]", "[0,null]", "[null,null,null]")) {
+            mockMvc.perform(post("/api/lessons/{id}/quiz/answers", LESSON_ONE)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"answers\":" + answers + "}"))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
     void missingChoiceIsBadRequest() throws Exception {
         assertProblem(postRaw(LESSON_ONE, "{}"), "choice がありません");
         assertProblem(postRaw(LESSON_ONE, "{\"answers\":[{\"id\":\"get-mapping\"}]}"), "choice がありません");
