@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Spring Boot 学習</title>
+</head>
+<body>
+    <h1>Spring Boot 学習</h1>
+    <section id="lessons">
+        <h2>レッスン一覧</h2>
+        <ul id="lesson-list">
+            <li th:each="lesson : ${lessons}" th:text="${lesson}"></li>
+        </ul>
+        <p th:if="${#lists.isEmpty(lessons)}">レッスンはまだありません</p>
+    </section>
+</body>
+</html>
