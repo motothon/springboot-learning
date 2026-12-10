@@ -77,21 +77,15 @@ public class PracticeLogController {
             return "形が不正です";
         }
         JsonToken token = mismatch.getCurrentToken();
-        if (token == JsonToken.START_OBJECT || token == JsonToken.START_ARRAY) {
-            return "形が不正です";
-        }
+        boolean container = token == JsonToken.START_OBJECT || token == JsonToken.START_ARRAY;
         Class<?> target = mismatch.getTargetType();
-        if (target == Boolean.class || target == boolean.class) {
+        if (!container && (target == Boolean.class || target == boolean.class)) {
             return "真偽値ではありません";
         }
-        if (isNumber(target)) {
+        if (!container && (target == Integer.class || target == int.class)) {
             return "数値ではありません";
         }
         return "形が不正です";
-    }
-
-    private static boolean isNumber(Class<?> target) {
-        return target == Integer.class || target == int.class;
     }
 
     private static ResponseEntity<Map<String, Object>> error(String message, HttpServletRequest request) {

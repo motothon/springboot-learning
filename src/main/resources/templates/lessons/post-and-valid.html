@@ -11,7 +11,7 @@
     <p>POST /api/practice-logs は練習メモを作ります。@RequestBody が JSON を PracticeLogRequest にし、@Valid が制約を調べます。違反があるとメソッドは実行されません。</p>
     <p>title は @NotBlank と @Size(max=40) です。minutes は @NotNull と @Min(1) と @Max(180) です。1 と 180 は通り、0 と 181 は 400 です。省略と null も 400 です。</p>
     <p>正しい入力は 201 と作られた JSON、それに Location ヘッダーです。400 の本文は timestamp、status、error、message、path で、message にフィールド名と理由が入ります。</p>
-    <p>minutes の data-type="number" は、空ならその項目を省く。省略と null は「minutes: 必須です」、0 は「minutes: 1以上です」。数でない文字は文字列のまま送り、400 になります。published はチェックなら true、外すと false です。省くか null にすると「published: 必須です」です。</p>
+    <p>minutes の data-type="number" は、空ならその項目を省く。省略と null は「minutes: 必須です」、0 は「minutes: 1以上です」。数でない文字は文字列のまま送り、400 になります。published はチェックなら true、外すと false です。省くか null でも false です。文字列だと「published: 真偽値ではありません」です。</p>
     <form id="lesson-form" data-method="POST" data-path="/api/practice-logs">
         <label for="title">title</label>
         <input id="title" name="title" value="Spring の勉強" data-body="true">

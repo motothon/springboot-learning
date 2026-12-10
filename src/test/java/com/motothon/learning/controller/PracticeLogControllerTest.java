@@ -89,13 +89,24 @@ class PracticeLogControllerTest {
     }
 
     @Test
-    void omittedOrNullPublishedAreRequired() throws Exception {
-        assertReason(postRaw("{\"title\":\"メモ\",\"minutes\":1}"), "published", "必須です");
-        assertReason(postRaw("{\"title\":\"メモ\",\"minutes\":1,\"published\":null}"), "published", "必須です");
+    void omittedOrNullPublishedIsFalse() throws Exception {
+        JsonNode omitted = created(postRaw("{\"title\":\"pub-omitted\",\"minutes\":10}"));
+        assertEquals("pub-omitted", omitted.get("title").asString());
+        assertEquals(10, omitted.get("minutes").asInt());
+        assertFalse(omitted.get("published").asBoolean());
+        JsonNode absent = created(postRaw("{\"title\":\"pub-null\",\"minutes\":10,\"published\":null}"));
+        assertFalse(absent.get("published").asBoolean());
+    }
+
+    @Test
+    void missingPublishedDoesNotHideOtherRequiredFields() throws Exception {
+        String onlyTitle = message(postRaw("{\"title\":\"only-title\"}"));
+        assertTrue(onlyTitle.contains("minutes: 必須です"), onlyTitle);
+        assertFalse(onlyTitle.contains("published"), onlyTitle);
         String empty = message(postRaw("{}"));
         assertTrue(empty.contains("title: 必須です"), empty);
         assertTrue(empty.contains("minutes: 必須です"), empty);
-        assertTrue(empty.contains("published: 必須です"), empty);
+        assertFalse(empty.contains("published"), empty);
     }
 
     @Test
@@ -103,7 +114,7 @@ class PracticeLogControllerTest {
         assertEquals("minutes: 数値ではありません",
                 message(postRaw("{\"title\":\"メモ\",\"minutes\":\"abc\",\"published\":false}")));
         assertEquals("published: 真偽値ではありません",
-                message(postRaw("{\"title\":\"メモ\",\"minutes\":1,\"published\":\"abc\"}")));
+                message(postRaw("{\"title\":\"メモ\",\"minutes\":1,\"published\":\"yes\"}")));
         assertEquals("title: 形が不正です",
                 message(postRaw("{\"title\":{},\"minutes\":1,\"published\":false}")));
         assertEquals("minutes: 形が不正です",
