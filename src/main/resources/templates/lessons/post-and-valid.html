@@ -9,9 +9,9 @@
     <h1 th:text="${lesson.title}">POST と @Valid</h1>
     <p th:text="${lesson.summary}">JSON を POST し、@Valid で検査します。</p>
     <p>POST /api/practice-logs は練習メモを作ります。@RequestBody が JSON を PracticeLogRequest にし、@Valid が制約を調べます。違反があるとメソッドは実行されません。</p>
-    <p>title は @NotBlank と @Size(max=40) です。minutes は @Min(1) と @Max(180) です。40 文字、1、180 は通り、41 文字、空、0、181 は 400 です。</p>
+    <p>title は @NotBlank と @Size(max=40) です。minutes は @NotNull と @Min(1) と @Max(180) です。1 と 180 は通り、0 と 181 は 400 です。省略と null も 400 です。</p>
     <p>正しい入力は 201 と作られた JSON、それに Location ヘッダーです。400 の本文は timestamp、status、error、message、path で、message にフィールド名と理由が入ります。</p>
-    <p>minutes の data-type="number" は、空ならその項目を省く。前後の空白を除いて空でなく、Number が有限ならその数を送る。そうでなければ文字列のまま送る。省いた minutes は 0 になり、@Min(1) で 400 になる。published の data-type="boolean" は、チェックなら true、外すと false を送る。</p>
+    <p>minutes の data-type="number" は、空ならその項目を省く。省略と null は「minutes: 必須です」、0 は「minutes: 1以上です」。数でない文字は文字列のまま送り、400 になります。published の data-type="boolean" は、チェックなら true、外すと false を送る。</p>
     <form id="lesson-form" data-method="POST" data-path="/api/practice-logs">
         <label for="title">title</label>
         <input id="title" name="title" value="Spring の勉強" data-body="true">

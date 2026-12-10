@@ -15,8 +15,6 @@ import java.util.Map;
 import com.motothon.learning.dto.PracticeLogRequest;
 import com.motothon.learning.dto.PracticeLogResponse;
 import com.motothon.learning.service.PracticeLogService;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +23,8 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
@@ -80,19 +80,22 @@ class PracticeLogControllerTest {
     }
 
     @Test
-    void omittedMinutesFailsMin() throws Exception {
+    void omittedOrNullMinutesAreRequired() throws Exception {
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("title", "メモ");
         fields.put("published", false);
-        assertReason(post(fields), "minutes", "1以上です");
+        assertReason(post(fields), "minutes", "必須です");
+        assertReason(postRaw("{\"title\":\"メモ\",\"minutes\":null,\"published\":false}"), "minutes", "必須です");
     }
 
     @Test
-    void nonNumericMinutesUsesTheExistingErrorShape() throws Exception {
-        HttpResponse<String> response = postRaw("{\"title\":\"メモ\",\"minutes\":\"abc\",\"published\":false}");
-        JsonNode body = oldError(response);
-        assertTrue(body.get("message").asString().contains("minutes"), response.body());
-        assertTrue(body.get("path").asString().contains("/api/practice-logs"), response.body());
+    void wrongJsonTypesNameTheExpectedKind() throws Exception {
+        assertEquals("minutes: 数値ではありません",
+                message(postRaw("{\"title\":\"メモ\",\"minutes\":\"abc\",\"published\":false}")));
+        assertEquals("published: 真偽値ではありません",
+                message(postRaw("{\"title\":\"メモ\",\"minutes\":1,\"published\":\"abc\"}")));
+        assertEquals("title: 形が不正です",
+                message(postRaw("{\"title\":{},\"minutes\":1,\"published\":false}")));
     }
 
     @Test
@@ -175,6 +178,10 @@ class PracticeLogControllerTest {
         assertTrue(body.get("message").asString().contains(field), response.body());
         assertTrue(body.get("message").asString().contains(reason), response.body());
         assertTrue(body.get("path").asString().contains("/api/practice-logs"), response.body());
+    }
+
+    private String message(HttpResponse<String> response) throws Exception {
+        return oldError(response).get("message").asString();
     }
 
     private JsonNode oldError(HttpResponse<String> response) throws Exception {

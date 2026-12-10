@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.JsonToken;
+import tools.jackson.databind.exc.MismatchedInputException;
 
 @RestController
 public class PracticeLogController {
@@ -54,18 +56,47 @@ public class PracticeLogController {
 
     private static String unreadableMessage(HttpMessageNotReadableException ex) {
         Throwable cause = ex.getMostSpecificCause();
-        if (cause instanceof JacksonException jackson) {
-            String field = null;
-            for (JacksonException.Reference reference : jackson.getPath()) {
-                if (reference.getPropertyName() != null) {
-                    field = reference.getPropertyName();
-                }
-            }
-            if (field != null) {
-                return field + ": 数値ではありません";
+        String reason = reasonFor(cause);
+        if (!(cause instanceof JacksonException jackson)) {
+            return reason;
+        }
+        String field = null;
+        for (JacksonException.Reference reference : jackson.getPath()) {
+            if (reference.getPropertyName() != null) {
+                field = reference.getPropertyName();
             }
         }
-        return "本文を読めません";
+        if (field == null) {
+            return reason;
+        }
+        return field + ": " + reason;
+    }
+
+    private static String reasonFor(Throwable cause) {
+        if (!(cause instanceof MismatchedInputException mismatch)) {
+            return "形が不正です";
+        }
+        JsonToken token = mismatch.getCurrentToken();
+        if (token == JsonToken.START_OBJECT || token == JsonToken.START_ARRAY) {
+            return "形が不正です";
+        }
+        Class<?> target = mismatch.getTargetType();
+        if (target == Boolean.class || target == boolean.class) {
+            return "真偽値ではありません";
+        }
+        if (isNumber(target)) {
+            return "数値ではありません";
+        }
+        return "形が不正です";
+    }
+
+    private static boolean isNumber(Class<?> target) {
+        return target == Integer.class || target == int.class
+                || target == Long.class || target == long.class
+                || target == Short.class || target == short.class
+                || target == Byte.class || target == byte.class
+                || target == Double.class || target == double.class
+                || target == Float.class || target == float.class;
     }
 
     private static ResponseEntity<Map<String, Object>> error(String message, HttpServletRequest request) {
