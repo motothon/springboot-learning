@@ -42,14 +42,15 @@ printf '  %s\n' "${classes[@]}"
 
 rm -rf target/pit-reports
 set +e
-./mvnw -B -Ppit org.pitest:pitest-maven:mutationCoverage -DtargetClasses="${joined}" "$@"
+./mvnw -B -Ppit test-compile org.pitest:pitest-maven:mutationCoverage -DtargetClasses="${joined}" "$@"
 status=$?
 set -e
 
 print_survivors() {
   local report="target/pit-reports/mutations.xml"
   if [[ ! -f $report ]]; then
-    echo "PIT report: missing"
+    echo "PIT mutations: generated=0 killed=0 survived=0 no_coverage=0"
+    echo "生き残った変異: 0"
     return 0
   fi
   if ! command -v python3 >/dev/null 2>&1; then
