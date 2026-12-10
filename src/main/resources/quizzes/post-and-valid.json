@@ -1,0 +1,35 @@
+[
+  {
+    "id": "valid-runs-before-method",
+    "prompt": "@Valid を付けた @RequestBody が制約に反したとき、何が起きますか。",
+    "choices": [
+      "メソッドは実行され、201 が返る",
+      "メソッドは実行されず、400 が返る",
+      "制約は無視され、200 が返る"
+    ],
+    "answer": 1,
+    "explanation": "@Valid は PracticeLogController のメソッドの前に検査します。違反があるとメソッドは呼ばれず、400 の JSON（timestamp、status、error、message、path）が返ります。message にフィールド名と理由が入ります。"
+  },
+  {
+    "id": "bounds-are-inclusive",
+    "prompt": "title の @Size(max=40) と minutes の @Min(1) @Max(180) で、受け付ける組み合わせはどれですか。",
+    "choices": [
+      "title が 41 文字で minutes が 180",
+      "title が 40 文字で minutes が 180",
+      "title が空で minutes が 1"
+    ],
+    "answer": 1,
+    "explanation": "@Size の max と @Min、@Max は境界を含みます。40 文字と 180 は通ります。41 文字、空の title、0、181 は 400 です。"
+  },
+  {
+    "id": "created-has-location",
+    "prompt": "正しい練習メモを POST /api/practice-logs したときの応答はどれですか。",
+    "choices": [
+      "200 と空の本文",
+      "201 と作られた JSON、それに Location ヘッダー",
+      "204 と Location だけ"
+    ],
+    "answer": 1,
+    "explanation": "作成に成功すると 201 Created です。本文は id、title、minutes、published の JSON で、Location は /api/practice-logs/{id} です。"
+  }
+]
