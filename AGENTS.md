@@ -10,12 +10,13 @@
 - JPA は使わない
 - H2 は使わない
 
-依存は次の 4 つ。
+依存は次のとおり。
 
 - `org.springframework.boot:spring-boot-starter-webmvc`
 - `org.springframework.boot:spring-boot-starter-thymeleaf`
 - `org.springframework.boot:spring-boot-starter-validation`
 - `org.springframework.boot:spring-boot-starter-webmvc-test`（テストスコープ）
+- `org.mozilla:rhino`（テストスコープ。`lesson.js` を実行する）
 
 ## コマンド
 
@@ -63,6 +64,8 @@ src/test/java/com/motothon/fixtures/
 `Lesson` は id、order、title、summary、`sourceClasses` を返す。id はケバブケースの `LessonId` である。
 
 ページは `GET /lessons/{id}` である。ソースは `GET /api/lessons/{id}/sources` である。返すクラスは、そのレッスンの `sourceClasses` だけである。
+
+実行フォームは `lesson.js` が読む。`data-method` は GET、POST、PUT、DELETE。`data-path` の `{名前}` は、同じ名前の入力の値に置き換わる。`data-query="true"` の入力はクエリになる。`data-body="true"` の入力は、名前と値を JSON にまとめて `Content-Type: application/json` で送る。body の入力が無いときは body を付けない。
 
 クイズの枠は `fragments/quiz.html` の `section#quiz` である。レッスンを足すとき、この枠にクイズの中身は置かない。
 
