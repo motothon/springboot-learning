@@ -1,12 +1,16 @@
 package com.motothon.learning.controller;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.ui.ConcurrentModel;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.server.ResponseStatusException;
 
 import static org.hamcrest.Matchers.containsString;
@@ -76,6 +80,23 @@ class LessonPageControllerTest {
     void traversalLessonIdIsNotFound() throws Exception {
         mockMvc.perform(get("/lessons/{id}", "../etc/passwd"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void singleSegmentInvalidIdsReachThePageController() throws Exception {
+        for (String id : List.of("..", "Get-Basics", "a.b")) {
+            MvcResult result = mockMvc.perform(get("/lessons/{id}", id)).andReturn();
+            assertEquals(404, result.getResponse().getStatus(), id);
+            assertEquals(LessonPageController.class, controllerType(result), id);
+        }
+    }
+
+    private static Class<?> controllerType(MvcResult result) {
+        Object handler = result.getHandler();
+        if (!(handler instanceof HandlerMethod method)) {
+            throw new AssertionError(String.valueOf(handler));
+        }
+        return method.getBeanType();
     }
 
     @Test
