@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${lesson.title}">@PathVariable と @RequestParam</title>
+    <script src="/lesson.js" defer></script>
+</head>
+<body th:data-lesson-id="${lesson.id().value()}">
+    <h1 th:text="${lesson.title}">@PathVariable と @RequestParam</h1>
+    <p th:text="${lesson.summary}">パスの名前とクエリの lang で挨拶を変えます。</p>
+    <p>{name} は @PathVariable です。URL の途中の値がメソッドの引数になります。</p>
+    <p>lang は @RequestParam です。?lang=en のようにクエリで渡します。</p>
+    <p>lang を省略すると ja になります。ja と en 以外は 400 です。</p>
+    <form id="lesson-form" data-method="GET" data-path="/api/greetings/{name}">
+        <label for="name">name</label>
+        <input id="name" name="name" value="太郎">
+        <label for="lang">lang</label>
+        <input id="lang" name="lang" value="ja" data-query="true">
+        <button type="submit">実行</button>
+    </form>
+    <pre id="result"></pre>
+    <section th:replace="~{fragments/quiz :: quiz}"></section>
+    <section th:replace="~{fragments/sources :: sources}"></section>
+</body>
+</html>
