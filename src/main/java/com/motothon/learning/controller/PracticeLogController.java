@@ -91,12 +91,7 @@ public class PracticeLogController {
     }
 
     private static boolean isNumber(Class<?> target) {
-        return target == Integer.class || target == int.class
-                || target == Long.class || target == long.class
-                || target == Short.class || target == short.class
-                || target == Byte.class || target == byte.class
-                || target == Double.class || target == double.class
-                || target == Float.class || target == float.class;
+        return target == Integer.class || target == int.class;
     }
 
     private static ResponseEntity<Map<String, Object>> error(String message, HttpServletRequest request) {

@@ -89,6 +89,16 @@ class PracticeLogControllerTest {
     }
 
     @Test
+    void omittedOrNullPublishedAreRequired() throws Exception {
+        assertReason(postRaw("{\"title\":\"メモ\",\"minutes\":1}"), "published", "必須です");
+        assertReason(postRaw("{\"title\":\"メモ\",\"minutes\":1,\"published\":null}"), "published", "必須です");
+        String empty = message(postRaw("{}"));
+        assertTrue(empty.contains("title: 必須です"), empty);
+        assertTrue(empty.contains("minutes: 必須です"), empty);
+        assertTrue(empty.contains("published: 必須です"), empty);
+    }
+
+    @Test
     void wrongJsonTypesNameTheExpectedKind() throws Exception {
         assertEquals("minutes: 数値ではありません",
                 message(postRaw("{\"title\":\"メモ\",\"minutes\":\"abc\",\"published\":false}")));
@@ -96,6 +106,13 @@ class PracticeLogControllerTest {
                 message(postRaw("{\"title\":\"メモ\",\"minutes\":1,\"published\":\"abc\"}")));
         assertEquals("title: 形が不正です",
                 message(postRaw("{\"title\":{},\"minutes\":1,\"published\":false}")));
+        assertEquals("minutes: 形が不正です",
+                message(postRaw("{\"title\":\"メモ\",\"minutes\":{},\"published\":false}")));
+        assertEquals("published: 形が不正です",
+                message(postRaw("{\"title\":\"メモ\",\"minutes\":1,\"published\":[]}")));
+        assertEquals("形が不正です", message(postRaw("{bad")));
+        assertEquals("形が不正です", message(postRaw("null")));
+        assertEquals("形が不正です", message(postRaw("[1]")));
     }
 
     @Test
