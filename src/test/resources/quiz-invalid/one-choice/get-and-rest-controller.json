@@ -1,0 +1,9 @@
+[
+  {
+    "id": "only-one",
+    "prompt": "one choice",
+    "choices": ["only"],
+    "answer": 0,
+    "explanation": "because"
+  }
+]

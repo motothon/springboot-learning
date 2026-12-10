@@ -1,0 +1,9 @@
+[
+  {
+    "id": "negative",
+    "prompt": "range",
+    "choices": ["a", "b"],
+    "answer": -1,
+    "explanation": "because"
+  }
+]
