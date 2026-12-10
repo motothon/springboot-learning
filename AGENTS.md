@@ -34,12 +34,17 @@ src/main/java/com/motothon/learning/
     controller/
     service/
     dto/
+    lesson/
     repository/package-info.java
     exception/package-info.java
 src/main/resources/application.properties
+src/main/resources/static/lesson.js
 src/main/resources/templates/index.html
+src/main/resources/templates/lessons/
+src/main/resources/templates/fragments/
 src/test/java/com/motothon/learning/controller/
 src/test/java/com/motothon/learning/service/
+src/test/java/com/motothon/fixtures/
 .github/workflows/ci.yml
 ```
 
@@ -50,6 +55,16 @@ src/test/java/com/motothon/learning/service/
 - repository は永続化用で、空である
 - dto の型は record である
 - exception はエラー型用で、空である
+
+## レッスン
+
+レッスンを足すときは、`Lesson` を実装した `@Component` を 1 つ足す。`templates/lessons/{id}.html` も足す。カタログ、`HomeController`、`LessonPageController`、`LessonSourceController` は編集しない。
+
+`Lesson` は id、order、title、summary、`sourceClasses` を返す。id はケバブケースの `LessonId` である。
+
+ページは `GET /lessons/{id}` である。ソースは `GET /api/lessons/{id}/sources` である。返すクラスは、そのレッスンの `sourceClasses` だけである。
+
+クイズの枠は `fragments/quiz.html` の `section#quiz` である。レッスンを足すとき、この枠にクイズの中身は置かない。
 
 ## 秘密情報
 
