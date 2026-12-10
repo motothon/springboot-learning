@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${lesson.title}">@RestControllerAdvice と ProblemDetail</title>
+    <script src="/lesson.js" defer></script>
+</head>
+<body th:data-lesson-id="${lesson.id().value()}">
+    <h1 th:text="${lesson.title}">@RestControllerAdvice と ProblemDetail</h1>
+    <p th:text="${lesson.summary}">このコントローラだけが ProblemDetail を返します。</p>
+    <p>POST /api/nicknames は名前を登録します。name は @NotBlank と @Size(max=20)、rank は @Min(1) と @Max(5) です。</p>
+    <p>このページのコントローラだけが、例外を application/problem+json にします。本文は type、title、status、detail、instance です。</p>
+    <p>制約違反と、数でない rank は 400 です。同じ名前をもう一度送ると 409 です。最初の実行は 201、同じ内容の二回目は 409 です。</p>
+    <p>GET /api/nicknames/{id} は、その id が無いとき 404 です。挨拶とクイズの 400 と 404 は今までの JSON のままです。</p>
+    <form id="lesson-form" data-method="POST" data-path="/api/nicknames">
+        <label for="name">name</label>
+        <input id="name" name="name" value="Ada" data-body="true">
+        <label for="rank">rank</label>
+        <input id="rank" name="rank" value="3" data-body="true" data-type="number">
+        <button type="submit">実行</button>
+    </form>
+    <pre id="result"></pre>
+    <section th:replace="~{fragments/quiz :: quiz}"></section>
+    <section th:replace="~{fragments/sources :: sources}"></section>
+</body>
+</html>
