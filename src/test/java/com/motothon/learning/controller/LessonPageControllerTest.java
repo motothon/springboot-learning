@@ -47,6 +47,26 @@ class LessonPageControllerTest {
     }
 
     @Test
+    void lessonTwoPageShowsExplanationAndSlots() throws Exception {
+        mockMvc.perform(get("/lessons/path-variable-and-request-param"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Language", "ja"))
+                .andExpect(content().string(containsString("lang=\"ja\"")))
+                .andExpect(content().string(containsString("lang を省略すると ja になります。")))
+                .andExpect(content().string(containsString("ja と en 以外は 400 です。")))
+                .andExpect(content().string(containsString("@PathVariable")))
+                .andExpect(content().string(containsString("@RequestParam")))
+                .andExpect(content().string(containsString("<input")))
+                .andExpect(content().string(containsString("value=\"太郎\"")))
+                .andExpect(content().string(containsString("data-query=\"true\"")))
+                .andExpect(content().string(containsString("data-path=\"/api/greetings/{name}\"")))
+                .andExpect(content().string(containsString(">実行</button>")))
+                .andExpect(content().string(containsString("id=\"result\"")))
+                .andExpect(content().string(containsString("id=\"quiz\"")))
+                .andExpect(content().string(containsString("id=\"sources\"")));
+    }
+
+    @Test
     void unknownLessonIsNotFound() throws Exception {
         mockMvc.perform(get("/lessons/no-such-lesson"))
                 .andExpect(status().isNotFound());

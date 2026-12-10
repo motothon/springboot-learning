@@ -27,7 +27,7 @@ class HomeControllerTest {
     }
 
     @Test
-    void homeListsLessonOne() throws Exception {
+    void homeListsLessonsInOrder() throws Exception {
         String html = mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Language", "ja"))
@@ -38,27 +38,17 @@ class HomeControllerTest {
                 .getResponse()
                 .getContentAsString();
         String list = lessonList(html);
-        assertEquals(1, count(list, "<li"));
-        assertTrue(list.contains("href=\"/lessons/get-and-rest-controller\""));
-        assertTrue(list.contains("GET と @RestController"));
+        String[] items = list.split("<li");
+        assertEquals(2, items.length - 1);
+        assertTrue(items[1].contains("href=\"/lessons/get-and-rest-controller\""));
+        assertTrue(items[1].contains("GET と @RestController"));
+        assertTrue(items[2].contains("href=\"/lessons/path-variable-and-request-param\""));
+        assertTrue(items[2].contains("@PathVariable と @RequestParam"));
     }
 
     private static String lessonList(String html) {
         int start = html.indexOf("id=\"lesson-list\"");
         int end = html.indexOf("</ul>", start);
         return html.substring(start, end);
-    }
-
-    private static int count(String html, String token) {
-        int count = 0;
-        int from = 0;
-        while (true) {
-            int found = html.indexOf(token, from);
-            if (found < 0) {
-                return count;
-            }
-            count++;
-            from = found + token.length();
-        }
     }
 }

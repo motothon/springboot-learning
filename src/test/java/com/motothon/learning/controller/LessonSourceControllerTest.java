@@ -4,7 +4,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import com.motothon.learning.dto.GreetingResponse;
 import com.motothon.learning.dto.HelloResponse;
+import com.motothon.learning.service.GreetingService;
 import com.motothon.learning.service.HelloService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +45,20 @@ class LessonSourceControllerTest {
                 .andExpect(jsonPath("$[2].className").value(HelloResponse.class.getName()))
                 .andExpect(jsonPath("$[2].source").value(source("src/main/java/com/motothon/learning/dto/HelloResponse.java")))
                 .andExpect(content().string(not(containsString("class GreetingController"))));
+    }
+
+    @Test
+    void lessonTwoSourcesMatchFilesOnDisk() throws Exception {
+        mockMvc.perform(get("/api/lessons/path-variable-and-request-param/sources"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(3)))
+                .andExpect(jsonPath("$[0].className").value(GreetingController.class.getName()))
+                .andExpect(jsonPath("$[0].source").value(source("src/main/java/com/motothon/learning/controller/GreetingController.java")))
+                .andExpect(jsonPath("$[1].className").value(GreetingService.class.getName()))
+                .andExpect(jsonPath("$[1].source").value(source("src/main/java/com/motothon/learning/service/GreetingService.java")))
+                .andExpect(jsonPath("$[2].className").value(GreetingResponse.class.getName()))
+                .andExpect(jsonPath("$[2].source").value(source("src/main/java/com/motothon/learning/dto/GreetingResponse.java")))
+                .andExpect(content().string(not(containsString("class HelloController"))));
     }
 
     private static String source(String relative) throws Exception {
