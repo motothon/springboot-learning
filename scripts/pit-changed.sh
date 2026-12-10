@@ -18,8 +18,11 @@ if ! git rev-parse --verify --quiet "${base}^{commit}" >/dev/null; then
 fi
 
 classes=()
+patterns=()
 while IFS= read -r class; do
-  [[ -n $class ]] && classes+=("$class")
+  [[ -z $class ]] && continue
+  classes+=("$class")
+  patterns+=("$class" "${class}"'$*')
 done < <(
   git -c core.quotepath=false diff --name-only --diff-filter=ACMR "${base}...HEAD" -- src/main/java \
     | while IFS= read -r file; do
@@ -36,9 +39,9 @@ if [[ ${#classes[@]} -eq 0 ]]; then
   exit 0
 fi
 
-joined=$(IFS=,; echo "${classes[*]}")
+joined=$(IFS=,; printf '%s' "${patterns[*]}")
 echo "PIT targets: ${#classes[@]}"
-printf '  %s\n' "${classes[@]}"
+printf '  %s\n' "${patterns[@]}"
 
 rm -rf target/pit-reports
 set +e
