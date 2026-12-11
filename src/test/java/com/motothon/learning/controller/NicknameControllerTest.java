@@ -92,7 +92,12 @@ class NicknameControllerTest {
         JsonNode problem = problem(fetch("/api/nicknames/0"), 404);
         assertEquals("/problems/nickname-not-found", problem.get("type").asString());
         assertEquals("/api/nicknames/0", problem.get("instance").asString());
-        assertTrue(problem.get("detail").asString().contains("id"), problem.toString());
+        assertEquals("id 0 はありません", problem.get("detail").asString());
+    }
+
+    @Test
+    void nonNumericIdStaysOnTheOldJson() throws Exception {
+        oldError(fetch("/api/nicknames/abc"), 400);
     }
 
     @Test
