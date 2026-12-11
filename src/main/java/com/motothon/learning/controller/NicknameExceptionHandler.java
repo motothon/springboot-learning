@@ -41,12 +41,7 @@ public class NicknameExceptionHandler {
 
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ProblemDetail> missing(ResponseStatusException ex, HttpServletRequest request) {
-        String detail = ex.getReason() == null ? "id がありません" : ex.getReason();
-        if (ex.getStatusCode().value() != HttpStatus.NOT_FOUND.value()) {
-            return problem(HttpStatus.valueOf(ex.getStatusCode().value()), "/problems/invalid-nickname", "入力が不正です",
-                    detail, request);
-        }
-        return problem(HttpStatus.NOT_FOUND, "/problems/nickname-not-found", "見つかりません", detail, request);
+        return problem(HttpStatus.NOT_FOUND, "/problems/nickname-not-found", "見つかりません", ex.getReason(), request);
     }
 
     private static ResponseEntity<ProblemDetail> problem(HttpStatus status, String type, String title, String detail,
