@@ -93,6 +93,17 @@
                                 <outputFormat>HTML</outputFormat>
                                 <outputFormat>XML</outputFormat>
                             </outputFormats>
+                            <mutators>
+                                <mutator>CONDITIONALS_BOUNDARY</mutator>
+                                <mutator>NEGATE_CONDITIONALS</mutator>
+                                <mutator>REMOVE_CONDITIONALS_EQUAL_IF</mutator>
+                                <mutator>REMOVE_CONDITIONALS_EQUAL_ELSE</mutator>
+                                <mutator>REMOVE_CONDITIONALS_ORDER_IF</mutator>
+                                <mutator>REMOVE_CONDITIONALS_ORDER_ELSE</mutator>
+                                <mutator>MATH</mutator>
+                                <mutator>TRUE_RETURNS</mutator>
+                                <mutator>FALSE_RETURNS</mutator>
+                            </mutators>
                         </configuration>
                     </plugin>
                 </plugins>
