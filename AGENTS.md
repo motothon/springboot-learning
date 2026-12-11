@@ -31,6 +31,9 @@ mvnw.cmd spring-boot:run
 
 PIT（変異テスト）は、追加または変更した本番クラスの境目や分岐のテスト漏れを見る。`./mvnw -B verify` では動かない。Unix と Git Bash では `./scripts/pit-changed.sh origin/main`。
 
+数える壊し方は、境目の比較（`CONDITIONALS_BOUNDARY`）、条件の否定（`NEGATE_CONDITIONALS`）、条件の削除（`REMOVE_CONDITIONALS_EQUAL_IF`、`REMOVE_CONDITIONALS_EQUAL_ELSE`、`REMOVE_CONDITIONALS_ORDER_IF`、`REMOVE_CONDITIONALS_ORDER_ELSE`）、算術の入れ替え（`MATH`）、真偽値を返すメソッドの戻り値の入れ替え（`TRUE_RETURNS`、`FALSE_RETURNS`）である。
+空、0、null への戻り値の差し替えと、void 呼び出しの削除は数えない。
+
 対象は、コミット済み `HEAD` とベースの三点差分にある `src/main/java` の追加、変更、改名後の `.java` と、その `クラス名$*`（内部クラスと匿名クラス）である。テスト、テンプレート、JSON、JS、削除は入らない。0 件なら成功する。未コミットの変更は見ない。
 
 閾値のプロパティ名は `mutationThreshold`、初期値は 100 である。HTML と XML は `target/pit-reports` の `index.html` と `mutations.xml` である。生き残った変異（`SURVIVED` と `NO_COVERAGE`）は、クラス、行、変異の種類で標準出力と CI のジョブサマリーに出る。
