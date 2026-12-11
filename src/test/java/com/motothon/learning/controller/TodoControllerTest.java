@@ -306,30 +306,34 @@ class TodoControllerTest {
     void summaryCountsMixedDoneAndOpen() throws Exception {
         long first = created("完了1").get("id").asLong();
         long second = created("完了2").get("id").asLong();
+        long third = created("完了3").get("id").asLong();
         created("未完了1");
         created("未完了2");
         created("未完了3");
         mockMvc.perform(put("/api/todos/{id}/done", first)).andExpect(status().isOk());
         mockMvc.perform(put("/api/todos/{id}/done", second)).andExpect(status().isOk());
-        assertSummary(5, 2, 3);
+        mockMvc.perform(put("/api/todos/{id}/done", third)).andExpect(status().isOk());
+        assertSummary(6, 3, 3);
     }
 
     @Test
     void summaryCountsAfterDelete() throws Exception {
-        long doneId = created("残す完了").get("id").asLong();
-        long otherDone = created("もう一つの完了").get("id").asLong();
+        long doneId = created("残す完了1").get("id").asLong();
+        long otherDone = created("残す完了2").get("id").asLong();
+        long thirdDone = created("残す完了3").get("id").asLong();
         long openId = created("捨てる未完了").get("id").asLong();
         created("残す未完了1");
         created("残す未完了2");
         mockMvc.perform(put("/api/todos/{id}/done", doneId)).andExpect(status().isOk());
         mockMvc.perform(put("/api/todos/{id}/done", otherDone)).andExpect(status().isOk());
-        assertSummary(5, 2, 3);
+        mockMvc.perform(put("/api/todos/{id}/done", thirdDone)).andExpect(status().isOk());
+        assertSummary(6, 3, 3);
 
         mockMvc.perform(delete("/api/todos/{id}", openId))
                 .andExpect(status().isNoContent());
         mockMvc.perform(get("/api/todos/{id}", openId))
                 .andExpect(status().isNotFound());
-        assertSummary(4, 2, 2);
+        assertSummary(5, 3, 2);
     }
 
     @Test
