@@ -2,7 +2,6 @@ package com.motothon.learning.service;
 
 import com.motothon.learning.dto.PracticeLogRequest;
 import com.motothon.learning.dto.PracticeLogResponse;
-
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

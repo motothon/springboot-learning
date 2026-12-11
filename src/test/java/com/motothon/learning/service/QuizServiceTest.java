@@ -2,10 +2,10 @@ package com.motothon.learning.service;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import com.motothon.learning.dto.QuizSubmission;
+import com.motothon.learning.dto.QuizSubmission.QuizAnswer;
 import com.motothon.learning.lesson.LessonCatalog;
 import com.motothon.learning.lesson.LessonId;
 import org.junit.jupiter.api.Test;
@@ -204,6 +204,16 @@ class QuizServiceTest {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> quizService.grade(id, new QuizSubmission(null)));
         assertEquals("choice がありません", ex.getMessage());
+    }
+
+    @Test
+    void blankQuestionIdIsRejectedBeforeAMissingChoice() {
+        LessonId id = LessonId.parse("get-and-rest-controller").orElseThrow();
+        for (String questionId : List.of(" ", "", "\t")) {
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> quizService.grade(id, new QuizSubmission(List.of(new QuizAnswer(questionId, null)))));
+            assertEquals("問題 id がありません", ex.getMessage());
+        }
     }
 
     private QuizService load(String path) {
