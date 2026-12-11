@@ -183,6 +183,18 @@ class TodoControllerTest {
     }
 
     @Test
+    void nullOrEmptyBodyIsBadRequest() throws Exception {
+        assertNullBodyRejected(postRaw("/api/todos", "null"));
+        assertNullBodyRejected(postRaw("/api/todos", ""));
+        long id = created("残す題名").get("id").asLong();
+        assertNullBodyRejected(putRaw("/api/todos/" + id, "null"));
+        assertNullBodyRejected(putRaw("/api/todos/" + id, ""));
+        mockMvc.perform(get("/api/todos/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("残す題名"));
+    }
+
+    @Test
     void nullAndMissingTitleAreBadRequest() throws Exception {
         assertBadRaw("{\"title\":null}");
         assertBadRaw("{}");
@@ -442,6 +454,18 @@ class TodoControllerTest {
         mockMvc.perform(get("/api/todos/{id}", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value(unchanged));
+    }
+
+    private void assertNullBodyRejected(HttpRequest request) throws Exception {
+        HttpResponse<String> response = http.send(request, text());
+        assertEquals(400, response.statusCode(), response.body());
+        JsonNode body = MAPPER.readTree(response.body());
+        assertEquals(400, body.get("status").asInt());
+        assertEquals("Bad Request", body.get("error").asString());
+        assertNotNull(body.get("timestamp"));
+        assertNotNull(body.get("message"));
+        assertTrue(body.get("path").asString().contains("/api/todos"), response.body());
+        assertFalse(response.headers().firstValue("content-type").orElse("").contains("problem+json"), response.body());
     }
 
     private void assertBadTitle(String title) throws Exception {

@@ -209,6 +209,12 @@ class QuizControllerTest {
     }
 
     @Test
+    void blankOrNullQuestionIdIsBadRequest() throws Exception {
+        assertProblem(postRaw(LESSON_ONE, "{\"answers\":[{\"id\":null,\"choice\":0}]}"), "問題 id がありません");
+        assertProblem(postRaw(LESSON_ONE, "{\"answers\":[{\"id\":\" \",\"choice\":0}]}"), "問題 id がありません");
+    }
+
+    @Test
     void missingChoiceIsBadRequest() throws Exception {
         assertProblem(postRaw(LESSON_ONE, "{}"), "choice がありません");
         assertProblem(postRaw(LESSON_ONE, "{\"answers\":[{\"id\":\"get-mapping\"}]}"), "choice がありません");

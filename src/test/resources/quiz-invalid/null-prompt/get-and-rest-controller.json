@@ -1,0 +1,9 @@
+[
+  {
+    "id": "null-prompt",
+    "prompt": null,
+    "choices": ["a", "b"],
+    "answer": 0,
+    "explanation": "because"
+  }
+]

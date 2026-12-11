@@ -62,9 +62,7 @@ public class PracticeLogController {
         }
         String field = null;
         for (JacksonException.Reference reference : jackson.getPath()) {
-            if (reference.getPropertyName() != null) {
-                field = reference.getPropertyName();
-            }
+            field = reference.getPropertyName();
         }
         if (field == null) {
             return reason;
@@ -79,10 +77,10 @@ public class PracticeLogController {
         JsonToken token = mismatch.getCurrentToken();
         boolean container = token == JsonToken.START_OBJECT || token == JsonToken.START_ARRAY;
         Class<?> target = mismatch.getTargetType();
-        if (!container && (target == Boolean.class || target == boolean.class)) {
+        if (!container && target == Boolean.class) {
             return "真偽値ではありません";
         }
-        if (!container && (target == Integer.class || target == int.class)) {
+        if (!container && target == Integer.class) {
             return "数値ではありません";
         }
         return "形が不正です";

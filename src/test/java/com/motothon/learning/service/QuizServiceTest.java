@@ -2,11 +2,16 @@ package com.motothon.learning.service;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.util.List;
 
+import com.motothon.learning.dto.QuizSubmission;
+import com.motothon.learning.dto.QuizSubmission.QuizAnswer;
 import com.motothon.learning.lesson.LessonCatalog;
+import com.motothon.learning.lesson.LessonId;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
@@ -122,15 +127,112 @@ class QuizServiceTest {
         assertRejected("quiz-invalid/bad-id/get-and-rest-controller.json", "問題 id が不正です");
     }
 
-    private QuizService load(String path) {
-        assertTrue(new ClassPathResource(path).exists(), path);
+    @Test
+    void rejectsNullJsonDocument() {
+        assertRejected("quiz-invalid/null-json/get-and-rest-controller.json", "クイズの JSON を読めません");
+    }
+
+    @Test
+    void rejectsNullQuestionElement() {
+        assertRejected("quiz-invalid/null-element/get-and-rest-controller.json", "クイズの JSON を読めません");
+    }
+
+    @Test
+    void rejectsNullQuestionId() {
+        assertRejected("quiz-invalid/null-id/get-and-rest-controller.json", "問題 id が不正です");
+    }
+
+    @Test
+    void rejectsNullChoices() {
+        assertRejected("quiz-invalid/null-choices/get-and-rest-controller.json", "選択肢が2つ未満です");
+    }
+
+    @Test
+    void rejectsNullPrompt() {
+        assertRejected("quiz-invalid/null-prompt/get-and-rest-controller.json", "問題文が空です");
+    }
+
+    @Test
+    void rejectsTwoQuizFilesForTheSameLesson() {
+        Resource file = new ClassPathResource("quiz-invalid/valid/get-and-rest-controller.json");
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> loadResources(file, file));
+        assertTrue(ex.getMessage().contains("クイズファイルが重複しています"), ex.getMessage());
+    }
+
+    @Test
+    void treatsANullResourceListAsNoQuizzes() {
         ResourcePatternResolver resolver = new PathMatchingResourcePatternResolver() {
             @Override
             public Resource[] getResources(String locationPattern) {
-                return new Resource[] {new ClassPathResource(path)};
+                return null;
+            }
+        };
+        QuizService loaded = new QuizService(catalog, mapper, resolver);
+        LessonId id = LessonId.parse("get-and-rest-controller").orElseThrow();
+        assertEquals(List.of(), loaded.questions(id));
+    }
+
+    @Test
+    void rejectsQuizResourceWithoutAFilename() throws IOException {
+        Resource resource = new ByteArrayResource(validQuizBytes());
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> loadResources(resource));
+        assertTrue(ex.getMessage().contains("レッスンがありません"), ex.getMessage());
+    }
+
+    @Test
+    void rejectsQuizResourceWhoseNameDoesNotEndWithJson() throws IOException {
+        Resource resource = new ByteArrayResource(validQuizBytes()) {
+            @Override
+            public String getFilename() {
+                return "get-and-rest-controller.quiz";
+            }
+        };
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> loadResources(resource));
+        assertTrue(ex.getMessage().contains("レッスンがありません"), ex.getMessage());
+    }
+
+    @Test
+    void nullSubmissionIsRejected() {
+        LessonId id = LessonId.parse("get-and-rest-controller").orElseThrow();
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> quizService.grade(id, null));
+        assertEquals("choice がありません", ex.getMessage());
+    }
+
+    @Test
+    void nullAnswerListIsRejected() {
+        LessonId id = LessonId.parse("get-and-rest-controller").orElseThrow();
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> quizService.grade(id, new QuizSubmission(null)));
+        assertEquals("choice がありません", ex.getMessage());
+    }
+
+    @Test
+    void blankQuestionIdIsRejectedBeforeAMissingChoice() {
+        LessonId id = LessonId.parse("get-and-rest-controller").orElseThrow();
+        for (String questionId : List.of(" ", "", "\t")) {
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> quizService.grade(id, new QuizSubmission(List.of(new QuizAnswer(questionId, null)))));
+            assertEquals("問題 id がありません", ex.getMessage());
+        }
+    }
+
+    private QuizService load(String path) {
+        assertTrue(new ClassPathResource(path).exists(), path);
+        return loadResources(new ClassPathResource(path));
+    }
+
+    private QuizService loadResources(Resource... resources) {
+        ResourcePatternResolver resolver = new PathMatchingResourcePatternResolver() {
+            @Override
+            public Resource[] getResources(String locationPattern) {
+                return resources;
             }
         };
         return new QuizService(catalog, mapper, resolver);
+    }
+
+    private static byte[] validQuizBytes() throws IOException {
+        return new ClassPathResource("quiz-invalid/valid/get-and-rest-controller.json").getContentAsByteArray();
     }
 
     private void assertRejected(String path, String message) {

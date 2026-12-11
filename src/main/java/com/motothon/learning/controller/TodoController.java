@@ -81,7 +81,7 @@ public class TodoController {
     }
 
     private static String titleOf(TodoWrite body) {
-        return body == null ? null : body.title();
+        return body.title();
     }
 
     private static ResponseStatusException notFound() {

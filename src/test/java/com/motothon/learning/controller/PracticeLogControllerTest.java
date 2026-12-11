@@ -124,6 +124,7 @@ class PracticeLogControllerTest {
         assertEquals("形が不正です", message(postRaw("{bad")));
         assertEquals("形が不正です", message(postRaw("null")));
         assertEquals("形が不正です", message(postRaw("[1]")));
+        assertEquals("形が不正です", message(postRaw("1")));
     }
 
     @Test

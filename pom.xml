@@ -101,6 +101,8 @@
                                 <mutator>REMOVE_CONDITIONALS_ORDER_IF</mutator>
                                 <mutator>REMOVE_CONDITIONALS_ORDER_ELSE</mutator>
                                 <mutator>MATH</mutator>
+                                <mutator>INCREMENTS</mutator>
+                                <mutator>INVERT_NEGS</mutator>
                                 <mutator>TRUE_RETURNS</mutator>
                                 <mutator>FALSE_RETURNS</mutator>
                             </mutators>
