@@ -114,6 +114,7 @@ src/test/java/com/motothon/fixtures/
 
 - `GET /api/todos` は一覧で、id の昇順。
 - `GET /api/todos/{id}` は 1 件。
+- `GET /api/todos/summary` は total、done、open の件数です。0 件のときは 3 つとも 0 です。エンティティは返しません。
 - `POST /api/todos` の本文は `{"title":"..."}`。201、`Location`、作ったものの JSON を返す。
 - `PUT /api/todos/{id}` の本文は `{"title":"..."}`。題名を変える。
 - `PUT /api/todos/{id}/done` で完了にする。`DELETE /api/todos/{id}/done` で未完了に戻す。本文は無し。

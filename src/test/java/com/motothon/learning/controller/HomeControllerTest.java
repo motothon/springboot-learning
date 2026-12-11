@@ -39,7 +39,7 @@ class HomeControllerTest {
                 .getContentAsString();
         String list = lessonList(html);
         String[] items = list.split("<li");
-        assertEquals(5, items.length - 1);
+        assertEquals(6, items.length - 1);
         assertTrue(items[1].contains("href=\"/lessons/get-and-rest-controller\""));
         assertTrue(items[1].contains("GET と @RestController"));
         assertTrue(items[2].contains("href=\"/lessons/path-variable-and-request-param\""));
@@ -50,6 +50,8 @@ class HomeControllerTest {
         assertTrue(items[4].contains("@RestControllerAdvice と ProblemDetail"));
         assertTrue(items[5].contains("href=\"/lessons/layers-and-di\""));
         assertTrue(items[5].contains("レイヤー構成と DI"));
+        assertTrue(items[6].contains("href=\"/lessons/dto-and-entity\""));
+        assertTrue(items[6].contains("DTO とエンティティ"));
     }
 
     private static String lessonList(String html) {

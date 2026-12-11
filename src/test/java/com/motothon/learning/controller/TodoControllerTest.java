@@ -14,6 +14,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import com.motothon.learning.dto.TodoResponse;
+import com.motothon.learning.dto.TodoSummary;
+import com.motothon.learning.entity.Todo;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -273,6 +276,132 @@ class TodoControllerTest {
             assertFalse(view.get(i).has("answer"));
             assertFalse(view.get(i).has("explanation"));
         }
+    }
+
+    @Test
+    void summaryIsZeroWhenEmpty() throws Exception {
+        assertSummary(0, 0, 0);
+    }
+
+    @Test
+    void summaryCountsOneOpenAndDoesNotCaptureIdRoute() throws Exception {
+        JsonNode created = created("牛乳を買う");
+        assertFalse(created.get("done").asBoolean());
+        assertSummary(1, 0, 1);
+        mockMvc.perform(get("/api/todos/{id}", created.get("id").asLong()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("牛乳を買う"))
+                .andExpect(jsonPath("$.done").value(false));
+    }
+
+    @Test
+    void summaryCountsOneDone() throws Exception {
+        long id = created("宿題").get("id").asLong();
+        mockMvc.perform(put("/api/todos/{id}/done", id))
+                .andExpect(status().isOk());
+        assertSummary(1, 1, 0);
+    }
+
+    @Test
+    void summaryCountsMixedDoneAndOpen() throws Exception {
+        long first = created("完了1").get("id").asLong();
+        long second = created("完了2").get("id").asLong();
+        long third = created("完了3").get("id").asLong();
+        created("未完了1");
+        created("未完了2");
+        created("未完了3");
+        mockMvc.perform(put("/api/todos/{id}/done", first)).andExpect(status().isOk());
+        mockMvc.perform(put("/api/todos/{id}/done", second)).andExpect(status().isOk());
+        mockMvc.perform(put("/api/todos/{id}/done", third)).andExpect(status().isOk());
+        assertSummary(6, 3, 3);
+    }
+
+    @Test
+    void summaryCountsAfterDelete() throws Exception {
+        long doneId = created("残す完了1").get("id").asLong();
+        long otherDone = created("残す完了2").get("id").asLong();
+        long thirdDone = created("残す完了3").get("id").asLong();
+        long openId = created("捨てる未完了").get("id").asLong();
+        created("残す未完了1");
+        created("残す未完了2");
+        mockMvc.perform(put("/api/todos/{id}/done", doneId)).andExpect(status().isOk());
+        mockMvc.perform(put("/api/todos/{id}/done", otherDone)).andExpect(status().isOk());
+        mockMvc.perform(put("/api/todos/{id}/done", thirdDone)).andExpect(status().isOk());
+        assertSummary(6, 3, 3);
+
+        mockMvc.perform(delete("/api/todos/{id}", openId))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/todos/{id}", openId))
+                .andExpect(status().isNotFound());
+        assertSummary(5, 3, 2);
+    }
+
+    @Test
+    void dtoLessonPageOffersCreateFindAndSummary() throws Exception {
+        MvcResult result = mockMvc.perform(get("/lessons/dto-and-entity"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertAction(html, "作成", "POST", "/api/todos", true);
+        assertAction(html, "取得", "GET", "/api/todos/{id}", false);
+        assertAction(html, "集計", "GET", "/api/todos/summary", false);
+        assertTrue(html.contains("data-lesson-id=\"dto-and-entity\""));
+        assertTrue(html.contains("id=\"result\""));
+        assertTrue(html.contains("id=\"quiz\""));
+        assertTrue(html.contains("id=\"sources\""));
+        assertTrue(html.contains("event.preventDefault()"));
+        assertTrue(html.contains("execute(form)"));
+    }
+
+    @Test
+    void dtoLessonSourcesAreEntityResponseAndSummary() throws Exception {
+        mockMvc.perform(get("/api/lessons/dto-and-entity/sources"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(3)))
+                .andExpect(jsonPath("$[0].className").value(Todo.class.getName()))
+                .andExpect(jsonPath("$[0].source").value(source("src/main/java/com/motothon/learning/entity/Todo.java")))
+                .andExpect(jsonPath("$[1].className").value(TodoResponse.class.getName()))
+                .andExpect(jsonPath("$[1].source").value(source("src/main/java/com/motothon/learning/dto/TodoResponse.java")))
+                .andExpect(jsonPath("$[2].className").value(TodoSummary.class.getName()))
+                .andExpect(jsonPath("$[2].source").value(source("src/main/java/com/motothon/learning/dto/TodoSummary.java")));
+    }
+
+    @Test
+    void dtoLessonQuizHidesAnswers() throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/lessons/dto-and-entity/quiz"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(3)))
+                .andReturn();
+        String body = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        JsonNode file = MAPPER.readTree(Path.of("src/main/resources/quizzes/dto-and-entity.json").toFile());
+        JsonNode view = MAPPER.readTree(body);
+        assertEquals(3, file.size());
+        assertFalse(body.contains("answer"));
+        assertFalse(body.contains("explanation"));
+        for (int i = 0; i < file.size(); i++) {
+            assertEquals(file.get(i).get("id").asString(), view.get(i).get("id").asString());
+            assertFalse(body.contains(file.get(i).get("explanation").asString()));
+            assertFalse(view.get(i).has("answer"));
+            assertFalse(view.get(i).has("explanation"));
+        }
+    }
+
+    private void assertSummary(long total, long done, long open) throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/todos/summary"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(total))
+                .andExpect(jsonPath("$.done").value(done))
+                .andExpect(jsonPath("$.open").value(open))
+                .andReturn();
+        JsonNode body = MAPPER.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
+        assertEquals(body.get("done").asLong() + body.get("open").asLong(), body.get("total").asLong());
+        assertEquals(total, body.get("total").asLong());
+        assertEquals(done, body.get("done").asLong());
+        assertEquals(open, body.get("open").asLong());
+        List<String> names = new ArrayList<>();
+        body.propertyNames().forEach(names::add);
+        names.sort(null);
+        assertEquals(List.of("done", "open", "total"), names);
     }
 
     private JsonNode created(String title) throws Exception {
