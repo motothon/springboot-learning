@@ -69,10 +69,10 @@ scripts/pit-changed.sh
 
 - controller は薄く、コンストラクタ注入を使う
 - service が振る舞いを持つ
-- repository は `JpaRepository` で、ToDo を保存し検索する
+- repository は `JpaRepository` で、エンティティを保存し検索する（ToDo、口座など）
 - entity は JPA のエンティティである。API の戻り値にはしない
 - dto の型は record である
-- exception は業務例外を置く。今あるのは NicknameTakenException だけである
+- exception は業務例外を置く。NicknameTakenException のほか、送金デモ用の TransferFailureException などがある
 
 ## レッスン
 
@@ -135,6 +135,14 @@ scripts/pit-changed.sh
 - エラー JSON は `timestamp`、`status`、`error`、`message`、`path`。ProblemDetail は使わない。
 
 レッスンの実行フォームは文字列の本文だけを使う。完了と未完了は本文の無い上の 2 つで切り替える。
+
+## 送金（トランザクションレッスン）
+
+メモリ DB の口座 A・B。起動時と `POST /api/transfers/reset` で A=1000 円、B=0 円。エンティティは返さない。
+
+- `GET /api/transfers/accounts` は口座一覧（id 昇順）と残高の合計。
+- `POST /api/transfers?mode=transactional|none|checked&amount={金額}&fail={true|false}` は A から B へ送金し、実行前後の残高・合計・失敗有無・例外情報・`transactionActiveDuringTransfer` を 200 で返す。失敗用例外だけコントローラで受け 200 に含める。金額や mode が不正なら 400。
+- 金額は 1 以上かつ送金元残高以下。エラー JSON は ToDo と同形。
 
 ## 秘密情報
 
