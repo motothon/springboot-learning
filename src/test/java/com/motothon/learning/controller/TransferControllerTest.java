@@ -19,11 +19,14 @@ import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -44,14 +47,16 @@ class TransferControllerTest {
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
     private final MockMvc mockMvc;
+    private final JdbcTemplate jdbc;
     private final HttpClient http = HttpClient.newHttpClient();
 
-    @org.springframework.boot.test.web.server.LocalServerPort
+    @LocalServerPort
     private int port;
 
     @Autowired
-    TransferControllerTest(MockMvc mockMvc) {
+    TransferControllerTest(MockMvc mockMvc, JdbcTemplate jdbc) {
         this.mockMvc = mockMvc;
+        this.jdbc = jdbc;
     }
 
     @BeforeEach
@@ -71,16 +76,19 @@ class TransferControllerTest {
             assertBalance(result.get("after"), "B", 0);
             assertEquals(1000, result.get("after").get("total").asLong());
             assertEquals(TransferFailureException.class.getName(), result.get("failureExceptionClass").asString());
+            assertEquals("送金を途中で失敗させました", result.get("failureExceptionMessage").asString());
         } else if ("none".equals(mode)) {
             assertBalance(result.get("after"), "A", 700);
             assertBalance(result.get("after"), "B", 0);
             assertEquals(700, result.get("after").get("total").asLong());
             assertEquals(TransferFailureException.class.getName(), result.get("failureExceptionClass").asString());
+            assertEquals("送金を途中で失敗させました", result.get("failureExceptionMessage").asString());
         } else {
             assertBalance(result.get("after"), "A", 700);
             assertBalance(result.get("after"), "B", 0);
             assertEquals(700, result.get("after").get("total").asLong());
             assertEquals(TransferCheckedFailureException.class.getName(), result.get("failureExceptionClass").asString());
+            assertEquals("送金を途中で失敗させました（チェック例外）", result.get("failureExceptionMessage").asString());
         }
     }
 
@@ -94,13 +102,52 @@ class TransferControllerTest {
         assertEquals(1000, result.get("after").get("total").asLong());
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "transactional, 1001",
+            "none, 1001",
+            "checked, 1001",
+            "transactional, 0",
+            "none, 0",
+            "checked, 0",
+            "transactional, -1",
+            "none, -1",
+            "checked, -1"
+    })
+    void invalidAmountIsRejectedForEveryMode(String mode, long amount) throws Exception {
+        assertTransferRejected(mode, amount, 1000, 0);
+    }
+
     @Test
     void amountBoundariesAgainstBalance1000() throws Exception {
-        assertTransferRejected(1001, 1000, 0);
-        assertTransferRejected(0, 1000, 0);
-        assertTransferRejected(-1, 1000, 0);
-        assertTransferAccepted(1000, 0, 1000);
-        assertTransferAccepted(1, 999, 1);
+        assertTransferAccepted("transactional", 1000, 0, 1000);
+        assertTransferAccepted("transactional", 1, 999, 1);
+        assertTransferAccepted("checked", 1000, 0, 1000);
+        assertTransferAccepted("none", 1000, 0, 1000);
+    }
+
+    @Test
+    void invalidAmountWithFailureLeavesBalancesUnchanged() throws Exception {
+        assertTransferRejected("transactional", 1001, 1000, 0);
+        mockMvc.perform(post("/api/transfers/reset")).andExpect(status().isOk());
+        HttpResponse<String> response = http.send(transferRequest("checked", 1001, true), text());
+        assertEquals(400, response.statusCode());
+        assertBalances(1000, 0);
+    }
+
+    @Test
+    void resetTwiceRestoresInitialBalances() throws Exception {
+        transfer("none", 200, false);
+        mockMvc.perform(post("/api/transfers/reset")).andExpect(status().isOk());
+        mockMvc.perform(post("/api/transfers/reset")).andExpect(status().isOk());
+        assertBalances(1000, 0);
+    }
+
+    @Test
+    void missingAccountsSurfaceAsServerError() throws Exception {
+        jdbc.execute("delete from accounts");
+        HttpResponse<String> response = http.send(transferRequest("transactional", 100, false), text());
+        assertEquals(500, response.statusCode());
     }
 
     @Test
@@ -137,9 +184,12 @@ class TransferControllerTest {
         assertTrue(html.contains("id=\"sources\""));
         assertTrue(html.contains("execute(form)"));
         assertAction(html, "口座をリセット（A=1000、B=0）", "POST", "/api/transfers/reset", false);
-        for (String mode : List.of("transactional", "none", "checked")) {
-            assertTrue(html.contains("name=\"mode\" value=\"" + mode + "\""), mode);
-        }
+        assertTransferForm(html, "transactional・300 円・成功", "transactional", "300", "false");
+        assertTransferForm(html, "transactional・300 円・失敗あり", "transactional", "300", "true");
+        assertTransferForm(html, "none・300 円・成功", "none", "300", "false");
+        assertTransferForm(html, "none・300 円・失敗あり", "none", "300", "true");
+        assertTransferForm(html, "checked・300 円・成功", "checked", "300", "false");
+        assertTransferForm(html, "checked・300 円・失敗あり", "checked", "300", "true");
     }
 
     @Test
@@ -183,17 +233,17 @@ class TransferControllerTest {
         return MAPPER.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
     }
 
-    private void assertTransferRejected(long amount, long balanceA, long balanceB) throws Exception {
-        HttpResponse<String> response = http.send(transferRequest("transactional", amount, false), text());
-        assertEquals(400, response.statusCode(), response.body());
+    private void assertTransferRejected(String mode, long amount, long balanceA, long balanceB) throws Exception {
+        HttpResponse<String> response = http.send(transferRequest(mode, amount, false), text());
+        assertEquals(400, response.statusCode(), mode + " amount=" + amount + " -> " + response.body());
         JsonNode body = MAPPER.readTree(response.body());
         assertEquals("金額は 1 以上かつ送金元の残高以下にしてください", body.get("message").asString());
         assertBalances(balanceA, balanceB);
     }
 
-    private void assertTransferAccepted(long amount, long balanceA, long balanceB) throws Exception {
+    private void assertTransferAccepted(String mode, long amount, long balanceA, long balanceB) throws Exception {
         mockMvc.perform(post("/api/transfers/reset")).andExpect(status().isOk());
-        JsonNode result = transfer("transactional", amount, false);
+        JsonNode result = transfer(mode, amount, false);
         assertFalse(result.get("failed").asBoolean());
         assertBalance(result.get("after"), "A", balanceA);
         assertBalance(result.get("after"), "B", balanceB);
@@ -219,6 +269,15 @@ class TransferControllerTest {
             }
         }
         throw new AssertionError("account " + name + " not found in " + snapshot);
+    }
+
+    private static void assertTransferForm(String html, String button, String mode, String amount, String fail) {
+        String form = formFor(html, button);
+        assertEquals("POST", attr(form, "data-method"), button);
+        assertEquals("/api/transfers", attr(form, "data-path"), button);
+        assertTrue(form.contains("name=\"mode\" value=\"" + mode + "\" data-query=\"true\""), button);
+        assertTrue(form.contains("name=\"amount\" value=\"" + amount + "\" data-query=\"true\""), button);
+        assertTrue(form.contains("name=\"fail\" value=\"" + fail + "\" data-query=\"true\""), button);
     }
 
     private static void assertAction(String html, String button, String method, String path, boolean body) {

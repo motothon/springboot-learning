@@ -6,8 +6,6 @@ import com.motothon.learning.entity.Account;
 import com.motothon.learning.exception.TransferCheckedFailureException;
 import com.motothon.learning.exception.TransferFailureException;
 import com.motothon.learning.repository.AccountRepository;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,16 +16,13 @@ public class TransferService {
     static final String ACCOUNT_B = "B";
     static final long RESET_BALANCE_A = 1000L;
     static final long RESET_BALANCE_B = 0L;
+    static final String TRANSFER_FAILURE_MESSAGE = "送金を途中で失敗させました";
+    static final String TRANSFER_CHECKED_FAILURE_MESSAGE = "送金を途中で失敗させました（チェック例外）";
 
     private final AccountRepository accounts;
 
     public TransferService(AccountRepository accounts) {
         this.accounts = accounts;
-    }
-
-    @EventListener(ApplicationReadyEvent.class)
-    void seedAccountsOnStartup() {
-        reset();
     }
 
     public TransferAccountsView listAccounts() {
@@ -52,16 +47,7 @@ public class TransferService {
 
     @Transactional
     public void transferWithCheckedFailure(long amount, boolean fail) throws TransferCheckedFailureException {
-        Account from = accounts.findByName(ACCOUNT_A).orElseThrow();
-        Account to = accounts.findByName(ACCOUNT_B).orElseThrow();
-        validateAmount(amount, from.getBalance());
-        from.withdraw(amount);
-        accounts.save(from);
-        if (fail) {
-            throw new TransferCheckedFailureException("送金を途中で失敗させました（チェック例外）");
-        }
-        to.deposit(amount);
-        accounts.save(to);
+        debitAndMaybeFail(amount, fail, true);
     }
 
     TransferAccountsView snapshot() {
@@ -72,17 +58,29 @@ public class TransferService {
         return new TransferAccountsView(rows, total);
     }
 
-    private void debitAndMaybeFail(long amount, boolean fail) {
+    private void debitAndMaybeFail(long amount, boolean fail, boolean checkedFailure)
+            throws TransferCheckedFailureException {
         Account from = accounts.findByName(ACCOUNT_A).orElseThrow();
         Account to = accounts.findByName(ACCOUNT_B).orElseThrow();
         validateAmount(amount, from.getBalance());
         from.withdraw(amount);
         accounts.save(from);
         if (fail) {
-            throw new TransferFailureException("送金を途中で失敗させました");
+            if (checkedFailure) {
+                throw new TransferCheckedFailureException(TRANSFER_CHECKED_FAILURE_MESSAGE);
+            }
+            throw new TransferFailureException(TRANSFER_FAILURE_MESSAGE);
         }
         to.deposit(amount);
         accounts.save(to);
+    }
+
+    private void debitAndMaybeFail(long amount, boolean fail) {
+        try {
+            debitAndMaybeFail(amount, fail, false);
+        } catch (TransferCheckedFailureException ex) {
+            throw new AssertionError(ex);
+        }
     }
 
     private static void validateAmount(long amount, long fromBalance) {

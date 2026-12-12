@@ -2,6 +2,8 @@ package com.motothon.learning.controller;
 
 import com.motothon.learning.dto.TransferAccountsView;
 import com.motothon.learning.dto.TransferResult;
+import com.motothon.learning.exception.TransferCheckedFailureException;
+import com.motothon.learning.exception.TransferFailureException;
 import com.motothon.learning.service.TransferService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,9 +37,6 @@ public class TransferController {
             @RequestParam String mode,
             @RequestParam long amount,
             @RequestParam boolean fail) {
-        if (!isKnownMode(mode)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "mode は transactional、none、checked のいずれかです");
-        }
         TransferAccountsView before = transfers.listAccounts();
         boolean failed = false;
         String failureClass = null;
@@ -46,7 +45,7 @@ public class TransferController {
             dispatch(mode, amount, fail);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
-        } catch (Exception ex) {
+        } catch (TransferFailureException | TransferCheckedFailureException ex) {
             failed = true;
             failureClass = ex.getClass().getName();
             failureMessage = ex.getMessage();
@@ -55,16 +54,14 @@ public class TransferController {
         return new TransferResult(before, after, failed, failureClass, failureMessage);
     }
 
-    private void dispatch(String mode, long amount, boolean fail) throws Exception {
+    private void dispatch(String mode, long amount, boolean fail) throws TransferCheckedFailureException {
         switch (mode) {
             case "transactional" -> transfers.transferWithRollback(amount, fail);
             case "none" -> transfers.transferWithoutTransaction(amount, fail);
             case "checked" -> transfers.transferWithCheckedFailure(amount, fail);
-            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "mode は transactional、none、checked のいずれかです");
+            default -> throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "mode は transactional、none、checked のいずれかです");
         }
-    }
-
-    private static boolean isKnownMode(String mode) {
-        return "transactional".equals(mode) || "none".equals(mode) || "checked".equals(mode);
     }
 }

@@ -69,10 +69,10 @@ scripts/pit-changed.sh
 
 - controller は薄く、コンストラクタ注入を使う
 - service が振る舞いを持つ
-- repository は `JpaRepository` で、ToDo を保存し検索する
+- repository は `JpaRepository` で、エンティティを保存し検索する（ToDo、口座など）
 - entity は JPA のエンティティである。API の戻り値にはしない
 - dto の型は record である
-- exception は業務例外を置く。今あるのは NicknameTakenException だけである
+- exception は業務例外を置く。NicknameTakenException のほか、送金デモ用の TransferFailureException などがある
 
 ## レッスン
 
