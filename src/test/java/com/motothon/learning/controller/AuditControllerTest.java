@@ -18,7 +18,6 @@ import com.motothon.learning.service.AspectAuditPointService;
 import com.motothon.learning.service.AuditLogStore;
 import com.motothon.learning.service.ManualAuditPointService;
 import com.motothon.learning.service.MemberPointsStore;
-import com.motothon.learning.service.PointsGrantSupport;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -160,12 +159,10 @@ class AuditControllerTest {
         assertEquals("manual", logs.get(0).get("recordingMethod").asString());
         assertEquals("aspect", logs.get(1).get("recordingMethod").asString());
         assertEquals(
-                PointsGrantSupport.grantAction(
-                        ManualAuditPointService.class.getSimpleName(), actor, member, points),
+                "ManualAuditPointService.grantPoints(actor=alice, member=m1, points=120)",
                 logs.get(0).get("action").asString());
         assertEquals(
-                PointsGrantSupport.grantAction(
-                        AspectAuditPointService.class.getSimpleName(), actor, member, points),
+                "AspectAuditPointService.grantPoints(actor=alice, member=m1, points=120)",
                 logs.get(1).get("action").asString());
 
         Instant first = Instant.parse(logs.get(0).get("recordedAt").asString());
