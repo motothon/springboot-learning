@@ -6,8 +6,9 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+
 import com.motothon.learning.audit.AuditLoggingAspect;
 import com.motothon.learning.audit.Audited;
 import com.motothon.learning.dto.AuditCallMode;
@@ -16,6 +17,8 @@ import com.motothon.learning.exception.InvalidPointsException;
 import com.motothon.learning.service.AspectAuditPointService;
 import com.motothon.learning.service.AuditLogStore;
 import com.motothon.learning.service.ManualAuditPointService;
+import com.motothon.learning.service.MemberPointsStore;
+import com.motothon.learning.service.PointsGrantSupport;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -36,7 +39,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -82,7 +85,7 @@ class AuditControllerTest {
     @Test
     void aspectPointServiceDoesNotDependOnAuditLogStore() throws Exception {
         Constructor<AspectAuditPointService> ctor = AspectAuditPointService.class.getDeclaredConstructor(
-                com.motothon.learning.service.MemberPointsStore.class);
+                MemberPointsStore.class);
         assertEquals(1, ctor.getParameterCount());
         assertFalse(containsType(AspectAuditPointService.class, AuditLogStore.class));
     }
@@ -134,10 +137,66 @@ class AuditControllerTest {
         assertEquals(AuditPointStyle.ASPECT, AuditPointStyle.fromQuery("aspect"));
         assertEquals(AuditCallMode.SELF, AuditCallMode.fromQuery("self"));
         assertEquals(AuditCallMode.PROXY, AuditCallMode.fromQuery("proxy"));
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> AuditPointStyle.fromQuery(null));
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> AuditPointStyle.fromQuery("x"));
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> AuditCallMode.fromQuery(null));
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> AuditCallMode.fromQuery("x"));
+        assertThrows(IllegalArgumentException.class, () -> AuditPointStyle.fromQuery(null));
+        assertThrows(IllegalArgumentException.class, () -> AuditPointStyle.fromQuery("x"));
+        assertThrows(IllegalArgumentException.class, () -> AuditCallMode.fromQuery(null));
+        assertThrows(IllegalArgumentException.class, () -> AuditCallMode.fromQuery("x"));
+    }
+
+    @Test
+    void logsListOldestFirstWithRecordedAtAndFixedAction() throws Exception {
+        String actor = "alice";
+        String member = "m1";
+        int points = 120;
+        grant("manual", actor, member, points);
+        grant("aspect", actor, member, points);
+
+        MvcResult response = mockMvc.perform(get("/api/audit/logs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andReturn();
+        JsonNode logs = MAPPER.readTree(response.getResponse().getContentAsString(StandardCharsets.UTF_8));
+
+        assertEquals("manual", logs.get(0).get("recordingMethod").asString());
+        assertEquals("aspect", logs.get(1).get("recordingMethod").asString());
+        assertEquals(
+                PointsGrantSupport.grantAction(
+                        ManualAuditPointService.class.getSimpleName(), actor, member, points),
+                logs.get(0).get("action").asString());
+        assertEquals(
+                PointsGrantSupport.grantAction(
+                        AspectAuditPointService.class.getSimpleName(), actor, member, points),
+                logs.get(1).get("action").asString());
+
+        Instant first = Instant.parse(logs.get(0).get("recordedAt").asString());
+        Instant second = Instant.parse(logs.get(1).get("recordedAt").asString());
+        assertFalse(second.isBefore(first));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "self, 0",
+            "self, 1001",
+            "proxy, 0",
+            "proxy, 1001"
+    })
+    void invalidPointsViaEndpointIsBadRequest(String call, int points) throws Exception {
+        int aspectBefore = aspectLogCount();
+        HttpResponse<String> response = viaRequest(call, "operator", "m3", points);
+        assertEquals(400, response.statusCode());
+        JsonNode error = MAPPER.readTree(response.body());
+        assertEquals(InvalidPointsException.MESSAGE, error.get("message").asString());
+
+        if ("proxy".equals(call)) {
+            assertEquals(aspectBefore + 1, aspectLogCount());
+            JsonNode failure = findLog("aspect", "FAILURE");
+            assertEquals(InvalidPointsException.class.getName(), failure.get("exceptionClass").asString());
+        } else {
+            assertEquals(aspectBefore, aspectLogCount());
+        }
+
+        JsonNode after = grant("manual", "probe", "m3", 7);
+        assertEquals(7, after.get("memberPoints").asInt());
     }
 
     @Test
@@ -384,8 +443,4 @@ class AuditControllerTest {
         return form.substring(valueStart, valueEnd);
     }
 
-    @SuppressWarnings("unused")
-    private static String source(String relative) throws Exception {
-        return Files.readString(Path.of(relative), StandardCharsets.UTF_8).replace("\r\n", "\n");
-    }
 }
