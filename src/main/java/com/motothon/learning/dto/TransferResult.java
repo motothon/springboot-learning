@@ -5,5 +5,6 @@ public record TransferResult(
         TransferAccountsView after,
         boolean failed,
         String failureExceptionClass,
-        String failureExceptionMessage) {
+        String failureExceptionMessage,
+        boolean transactionActiveDuringTransfer) {
 }

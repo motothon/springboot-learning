@@ -104,6 +104,21 @@ class TransferControllerTest {
 
     @ParameterizedTest
     @CsvSource({
+            "transactional, true",
+            "checked, true",
+            "none, false"
+    })
+    void transferReportsTransactionActiveDuringTransfer(String mode, boolean expectedActive) throws Exception {
+        JsonNode success = transfer(mode, 100, false);
+        assertEquals(expectedActive, success.get("transactionActiveDuringTransfer").asBoolean(), "success " + mode);
+        mockMvc.perform(post("/api/transfers/reset")).andExpect(status().isOk());
+        JsonNode failure = transfer(mode, 100, true);
+        assertTrue(failure.get("failed").asBoolean(), mode);
+        assertEquals(expectedActive, failure.get("transactionActiveDuringTransfer").asBoolean(), "failure " + mode);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
             "transactional, 1001",
             "none, 1001",
             "checked, 1001",

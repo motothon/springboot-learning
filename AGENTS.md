@@ -141,7 +141,7 @@ scripts/pit-changed.sh
 メモリ DB の口座 A・B。起動時と `POST /api/transfers/reset` で A=1000 円、B=0 円。エンティティは返さない。
 
 - `GET /api/transfers/accounts` は口座一覧（id 昇順）と残高の合計。
-- `POST /api/transfers?mode=transactional|none|checked&amount={金額}&fail={true|false}` は A から B へ送金し、実行前後の残高・合計・失敗有無と例外情報を 200 で返す。サービスで失敗用例外が出てもコントローラで受け、200 に含める。金額や mode が不正なら 400。
+- `POST /api/transfers?mode=transactional|none|checked&amount={金額}&fail={true|false}` は A から B へ送金し、実行前後の残高・合計・失敗有無・例外情報・`transactionActiveDuringTransfer` を 200 で返す。失敗用例外だけコントローラで受け 200 に含める。金額や mode が不正なら 400。
 - 金額は 1 以上かつ送金元残高以下。エラー JSON は ToDo と同形。
 
 ## 秘密情報

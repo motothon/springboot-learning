@@ -1,6 +1,7 @@
 package com.motothon.learning.controller;
 
 import com.motothon.learning.dto.TransferAccountsView;
+import com.motothon.learning.dto.TransferMode;
 import com.motothon.learning.dto.TransferResult;
 import com.motothon.learning.exception.TransferCheckedFailureException;
 import com.motothon.learning.exception.TransferFailureException;
@@ -37,31 +38,41 @@ public class TransferController {
             @RequestParam String mode,
             @RequestParam long amount,
             @RequestParam boolean fail) {
+        TransferMode transferMode = parseMode(mode);
         TransferAccountsView before = transfers.listAccounts();
         boolean failed = false;
         String failureClass = null;
         String failureMessage = null;
+        boolean transactionActive = false;
         try {
-            dispatch(mode, amount, fail);
+            dispatch(transferMode, amount, fail);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
         } catch (TransferFailureException | TransferCheckedFailureException ex) {
             failed = true;
             failureClass = ex.getClass().getName();
             failureMessage = ex.getMessage();
+        } finally {
+            transactionActive = transfers.consumeTransactionActiveDuringLastTransfer();
         }
         TransferAccountsView after = transfers.listAccounts();
-        return new TransferResult(before, after, failed, failureClass, failureMessage);
+        return new TransferResult(
+                before, after, failed, failureClass, failureMessage, transactionActive);
     }
 
-    private void dispatch(String mode, long amount, boolean fail) throws TransferCheckedFailureException {
+    private static TransferMode parseMode(String mode) {
+        try {
+            return TransferMode.fromQuery(mode);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+        }
+    }
+
+    private void dispatch(TransferMode mode, long amount, boolean fail) throws TransferCheckedFailureException {
         switch (mode) {
-            case "transactional" -> transfers.transferWithRollback(amount, fail);
-            case "none" -> transfers.transferWithoutTransaction(amount, fail);
-            case "checked" -> transfers.transferWithCheckedFailure(amount, fail);
-            default -> throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "mode は transactional、none、checked のいずれかです");
+            case TRANSACTIONAL -> transfers.transferWithRollback(amount, fail);
+            case NONE -> transfers.transferWithoutTransaction(amount, fail);
+            case CHECKED -> transfers.transferWithCheckedFailure(amount, fail);
         }
     }
 }

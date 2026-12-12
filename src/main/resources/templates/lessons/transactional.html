@@ -14,6 +14,7 @@
     <p>@Transactional が無いメソッドでは、Spring Data JPA の save 自体が小さな @Transactional で包まれているため、各 save が呼ばれるたびにその変更が確定します。途中で失敗すると、すでに確定した引き落としだけが残ります。</p>
     <p>チェック例外（Exception の子で RuntimeException 以外）は、既定では取り消しの対象ではありません。取り消したいときは rollbackFor で例外を指定します。このレッスンの checked モードは rollbackFor を付けていません。</p>
     <p>同じクラスの中から this.メソッド() のように @Transactional 付きメソッドを呼ぶと、プロキシを通らないので @Transactional は効きません（自己呼び出し）。このページでは動く例は作りませんが、クイズで確認してください。</p>
+    <p>送金結果の JSON には transactionActiveDuringTransfer があります。送金の処理中にトランザクションが有効だったかを示します。transactional と checked は true、none は false です（checked も @Transactional があるので取り消し対象の例外だけが違います）。</p>
     <p>例：mode=none で 300 円・失敗ありを実行すると、A は 700 円のまま、合計が 1000 から 700 に減ります。mode=transactional で同じ条件なら、合計は 1000 のままです。</p>
     <form data-method="POST" data-path="/api/transfers/reset">
         <button type="submit">口座をリセット（A=1000、B=0）</button>

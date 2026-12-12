@@ -8,6 +8,7 @@ import com.motothon.learning.exception.TransferFailureException;
 import com.motothon.learning.repository.AccountRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class TransferService {
@@ -20,9 +21,16 @@ public class TransferService {
     static final String TRANSFER_CHECKED_FAILURE_MESSAGE = "送金を途中で失敗させました（チェック例外）";
 
     private final AccountRepository accounts;
+    private final ThreadLocal<Boolean> transactionActiveDuringLastTransfer = new ThreadLocal<>();
 
     public TransferService(AccountRepository accounts) {
         this.accounts = accounts;
+    }
+
+    public boolean consumeTransactionActiveDuringLastTransfer() {
+        Boolean active = transactionActiveDuringLastTransfer.get();
+        transactionActiveDuringLastTransfer.remove();
+        return active != null && active;
     }
 
     public TransferAccountsView listAccounts() {
@@ -63,6 +71,7 @@ public class TransferService {
         Account from = accounts.findByName(ACCOUNT_A).orElseThrow();
         Account to = accounts.findByName(ACCOUNT_B).orElseThrow();
         validateAmount(amount, from.getBalance());
+        transactionActiveDuringLastTransfer.set(TransactionSynchronizationManager.isActualTransactionActive());
         from.withdraw(amount);
         accounts.save(from);
         if (fail) {
