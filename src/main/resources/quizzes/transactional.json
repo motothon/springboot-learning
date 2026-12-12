@@ -1,0 +1,46 @@
+[
+  {
+    "id": "rollback-on-runtime",
+    "prompt": "@Transactional を付けた送金メソッドの途中で RuntimeException が外に出たとき、既定の動きはどれですか。",
+    "choices": [
+      "そのメソッド内の変更はすべて取り消される",
+      "例外が出た行までの save だけは残り、それ以降は実行されない",
+      "例外の種類に関わらず、メソッドが正常終了したのと同じように確定する"
+    ],
+    "answer": 0,
+    "explanation": "Spring のトランザクションは、既定では RuntimeException と Error で取り消します。引き落としと入金の両方が同じトランザクションなら、失敗時は両方とも元に戻ります。"
+  },
+  {
+    "id": "no-transactional-commit",
+    "prompt": "送金メソッドに @Transactional が無いとき、引き落としの save のあとで失敗した場合、残高はどうなりますか。",
+    "choices": [
+      "引き落としだけが残り、入金は行われない",
+      "引き落としも入金も、失敗前の状態に戻る",
+      "データベース接続が切れるまでどの変更も確定しない"
+    ],
+    "answer": 0,
+    "explanation": "トランザクションでまとめていないと、各 save がそれぞれ確定します。失敗しても、すでに確定した引き落としは残ります。"
+  },
+  {
+    "id": "checked-exception-default",
+    "prompt": "@Transactional があり rollbackFor を付けていないメソッドが、チェック例外で終わったときの既定はどれですか。",
+    "choices": [
+      "取り消さず、その時点までの変更を確定する",
+      "RuntimeException のときと同様にすべて取り消す",
+      "チェック例外のときだけ入金側だけ取り消す"
+    ],
+    "answer": 0,
+    "explanation": "既定ではチェック例外は取り消しの対象ではありません。取り消したい例外があるときは rollbackFor で指定します。"
+  },
+  {
+    "id": "self-invocation",
+    "prompt": "同じクラスの中から、自分の @Transactional 付きメソッドを this.transfer() のように呼んだとき、トランザクションはどうなりますか。",
+    "choices": [
+      "プロキシを通らないため、そのメソッドの @Transactional は効かない",
+      "クラスに @Transactional が無くても、メソッド単位の宣言だけで必ず効く",
+      "必ず別トランザクションで実行され、元のトランザクションは保留になる"
+    ],
+    "answer": 0,
+    "explanation": "@Transactional は Spring が作ったプロキシ経由の呼び出しで始まります。同じオブジェクトの内部呼び出しはプロキシの外なので、取り消しなどの効果は付きません。"
+  }
+]

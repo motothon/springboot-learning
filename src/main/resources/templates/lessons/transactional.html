@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${lesson.title}">@Transactional（トランザクション）</title>
+    <script src="/lesson.js" defer></script>
+</head>
+<body th:data-lesson-id="${lesson.id().value()}">
+    <h1 th:text="${lesson.title}">@Transactional（トランザクション）</h1>
+    <p th:text="${lesson.summary}">送金を途中で失敗させたとき、全部取り消すか、途中まで残るかを比べます。</p>
+    <p>トランザクションは、「まとまりの処理を全部やるか、全部やめるか」を決める仕組みです。銀行の送金のように、引き落としだけ成功して入金が失敗しないようにしたいときに使います。</p>
+    <p>口座は A（最初 1000 円）と B（0 円）の 2 つです。下のボタンは A から B へ同じ金額を送ります。結果の JSON で、各口座の残高と合計を実行前と実行後で比べてください。</p>
+    <p>@Transactional を付けたメソッドは、Spring が作ったプロキシ経由で呼ばれます。プロキシがトランザクションを始め、メソッドが正常に終われば確定（コミット）し、RuntimeException が外に出れば取り消し（ロールバック）します。</p>
+    <p>@Transactional が無いメソッドでは、save のたびにその変更が確定します。途中で失敗すると、すでに確定した引き落としだけが残ります。</p>
+    <p>チェック例外（Exception の子で RuntimeException 以外）は、既定では取り消しの対象ではありません。取り消したいときは rollbackFor で例外を指定します。このレッスンの checked モードは rollbackFor を付けていません。</p>
+    <p>同じクラスの中から this.メソッド() のように @Transactional 付きメソッドを呼ぶと、プロキシを通らないので @Transactional は効きません（自己呼び出し）。このページでは動く例は作りませんが、クイズで確認してください。</p>
+    <p>例：mode=none で 300 円・失敗ありを実行すると、A は 700 円のまま、合計が 1000 から 700 に減ります。mode=transactional で同じ条件なら、合計は 1000 のままです。</p>
+    <form data-method="POST" data-path="/api/transfers/reset">
+        <button type="submit">口座をリセット（A=1000、B=0）</button>
+    </form>
+    <form data-method="GET" data-path="/api/transfers/accounts">
+        <button type="submit">残高を表示</button>
+    </form>
+    <form data-method="POST" data-path="/api/transfers">
+        <input type="hidden" name="mode" value="transactional" data-query="true">
+        <input type="hidden" name="amount" value="300" data-query="true">
+        <input type="hidden" name="fail" value="false" data-query="true">
+        <button type="submit">transactional・300 円・成功</button>
+    </form>
+    <form data-method="POST" data-path="/api/transfers">
+        <input type="hidden" name="mode" value="transactional" data-query="true">
+        <input type="hidden" name="amount" value="300" data-query="true">
+        <input type="hidden" name="fail" value="true" data-query="true">
+        <button type="submit">transactional・300 円・失敗あり</button>
+    </form>
+    <form data-method="POST" data-path="/api/transfers">
+        <input type="hidden" name="mode" value="none" data-query="true">
+        <input type="hidden" name="amount" value="300" data-query="true">
+        <input type="hidden" name="fail" value="false" data-query="true">
+        <button type="submit">none・300 円・成功</button>
+    </form>
+    <form data-method="POST" data-path="/api/transfers">
+        <input type="hidden" name="mode" value="none" data-query="true">
+        <input type="hidden" name="amount" value="300" data-query="true">
+        <input type="hidden" name="fail" value="true" data-query="true">
+        <button type="submit">none・300 円・失敗あり</button>
+    </form>
+    <form data-method="POST" data-path="/api/transfers">
+        <input type="hidden" name="mode" value="checked" data-query="true">
+        <input type="hidden" name="amount" value="300" data-query="true">
+        <input type="hidden" name="fail" value="false" data-query="true">
+        <button type="submit">checked・300 円・成功</button>
+    </form>
+    <form data-method="POST" data-path="/api/transfers">
+        <input type="hidden" name="mode" value="checked" data-query="true">
+        <input type="hidden" name="amount" value="300" data-query="true">
+        <input type="hidden" name="fail" value="true" data-query="true">
+        <button type="submit">checked・300 円・失敗あり</button>
+    </form>
+    <pre id="result"></pre>
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            document.querySelectorAll("form[data-method]").forEach((form) => {
+                if (form.getAttribute("id") === "lesson-form") {
+                    return;
+                }
+                form.addEventListener("submit", (event) => {
+                    event.preventDefault();
+                    execute(form);
+                });
+            });
+        });
+    </script>
+    <section th:replace="~{fragments/quiz :: quiz}"></section>
+    <section th:replace="~{fragments/sources :: sources}"></section>
+</body>
+</html>
