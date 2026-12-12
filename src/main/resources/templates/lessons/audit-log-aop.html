@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${lesson.title}">監査ログと AOP</title>
+    <script src="/lesson.js" defer></script>
+</head>
+<body th:data-lesson-id="${lesson.id().value()}">
+    <h1 th:text="${lesson.title}">監査ログと AOP</h1>
+    <p th:text="${lesson.summary}">ポイント付与の記録を、手書きと @Aspect の横取りで比べます。</p>
+    <p>業務システムでは「誰が・いつ・何をして・うまくいったか」を残したいことがよくあります。これを監査ログと呼びます。本来の処理（ここでは会員へのポイント付与）の前後に記録を書くと、メソッドが長くなり、付け忘れも起きやすくなります。</p>
+    <p>このレッスンでは、同じ付与処理を 2 通りで実装します。manual は付与メソッドの中に成功と失敗の記録を直接書きます。aspect は @Audited を付けるだけにして、記録は @Aspect の @Around が横から取ります。結果の JSON と GET /api/audit/logs で、記録の中身と recordingMethod だけが違うことを確かめてください。</p>
+    <p>レッスン7の @Transactional と同様、@Aspect も Spring が作ったプロキシ経由でしか動きません。同じクラスから this.grantPoints() のように @Audited 付きメソッドを呼ぶと記録されません。別 Bean から呼ぶ proxy 経路では 1 件記録されます。via=self と via=proxy でログ件数を比べてください。</p>
+    <p>ポイントは 1〜1000 だけ付与できます。0 や 1001 は 400 になり、失敗として記録されます。不正な style や call は記録されず 400 です。</p>
+    <form data-method="POST" data-path="/api/audit/reset">
+        <button type="submit">記録とポイントをリセット</button>
+    </form>
+    <form data-method="GET" data-path="/api/audit/logs">
+        <button type="submit">監査ログ一覧</button>
+    </form>
+    <form data-method="POST" data-path="/api/audit/points">
+        <input type="hidden" name="style" value="manual" data-query="true">
+        <input type="hidden" name="actor" value="operator" data-query="true">
+        <input type="hidden" name="member" value="m1" data-query="true">
+        <input type="hidden" name="points" value="100" data-query="true">
+        <button type="submit">manual・100 ポイント付与</button>
+    </form>
+    <form data-method="POST" data-path="/api/audit/points">
+        <input type="hidden" name="style" value="aspect" data-query="true">
+        <input type="hidden" name="actor" value="operator" data-query="true">
+        <input type="hidden" name="member" value="m1" data-query="true">
+        <input type="hidden" name="points" value="100" data-query="true">
+        <button type="submit">aspect・100 ポイント付与</button>
+    </form>
+    <form data-method="POST" data-path="/api/audit/points">
+        <input type="hidden" name="style" value="aspect" data-query="true">
+        <input type="hidden" name="actor" value="operator" data-query="true">
+        <input type="hidden" name="member" value="m1" data-query="true">
+        <input type="hidden" name="points" value="0" data-query="true">
+        <button type="submit">aspect・0 ポイント（失敗の記録）</button>
+    </form>
+    <form data-method="POST" data-path="/api/audit/points/via">
+        <input type="hidden" name="call" value="self" data-query="true">
+        <input type="hidden" name="actor" value="operator" data-query="true">
+        <input type="hidden" name="member" value="m2" data-query="true">
+        <input type="hidden" name="points" value="50" data-query="true">
+        <button type="submit">via=self・自己呼び出し</button>
+    </form>
+    <form data-method="POST" data-path="/api/audit/points/via">
+        <input type="hidden" name="call" value="proxy" data-query="true">
+        <input type="hidden" name="actor" value="operator" data-query="true">
+        <input type="hidden" name="member" value="m2" data-query="true">
+        <input type="hidden" name="points" value="50" data-query="true">
+        <button type="submit">via=proxy・別 Bean 経由</button>
+    </form>
+    <pre id="result"></pre>
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            document.querySelectorAll("form[data-method]").forEach((form) => {
+                if (form.getAttribute("id") === "lesson-form") {
+                    return;
+                }
+                form.addEventListener("submit", (event) => {
+                    event.preventDefault();
+                    execute(form);
+                });
+            });
+        });
+    </script>
+    <section th:replace="~{fragments/quiz :: quiz}"></section>
+    <section th:replace="~{fragments/sources :: sources}"></section>
+</body>
+</html>

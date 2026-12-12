@@ -1,0 +1,46 @@
+[
+  {
+    "id": "cross-cutting",
+    "prompt": "監査ログのように、多くの業務メソッドに共通する関心事を一か所にまとめる考え方を何と呼びますか。",
+    "choices": [
+      "横断的関心事",
+      "単一責任の原則",
+      "依存性逆転の原則"
+    ],
+    "answer": 0,
+    "explanation": "記録やトランザクションのように、業務の本筋とは別の共通処理は横断的関心事です。AOP で横から差し込めます。"
+  },
+  {
+    "id": "around-proceed",
+    "prompt": "@Around アドバイスで、元のメソッドを実行するときに呼ぶメソッドはどれですか。",
+    "choices": [
+      "joinPoint.invoke()",
+      "ProceedingJoinPoint.proceed()",
+      "AspectContext.run()"
+    ],
+    "answer": 1,
+    "explanation": "@Around では proceed() で本処理を実行します。その前後でログを書いたり、例外を記録したりできます。"
+  },
+  {
+    "id": "exception-logging",
+    "prompt": "このレッスンのアスペクトが、付与処理で例外が出たときに行うこととして正しいのはどれですか。",
+    "choices": [
+      "例外を握りつぶして SUCCESS を記録する",
+      "FAILURE を記録してから例外をそのまま投げ直す",
+      "記録は書かず、例外だけ投げる"
+    ],
+    "answer": 1,
+    "explanation": "失敗も監査に残すため FAILURE と例外クラス名を記録し、呼び出し元へ同じ例外を伝えます。"
+  },
+  {
+    "id": "self-invocation-aop",
+    "prompt": "同じクラス内から @Audited 付きメソッドを this で呼んだとき、@Aspect の記録はどうなりますか。",
+    "choices": [
+      "プロキシを通らないため、このアスペクトの記録は増えない",
+      "プロキシを二重に通るため、記録が 2 件増える",
+      "@Transactional と違い、自己呼び出しでも必ず記録される"
+    ],
+    "answer": 0,
+    "explanation": "@Aspect も Spring のプロキシ経由の呼び出しで動きます。内部呼び出しはプロキシの外なので、レッスン7の自己呼び出しと同じ理由で記録されません。"
+  }
+]

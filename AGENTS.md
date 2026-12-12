@@ -144,6 +144,14 @@ scripts/pit-changed.sh
 - `POST /api/transfers?mode=transactional|none|checked&amount={金額}&fail={true|false}` は A から B へ送金し、実行前後の残高・合計・失敗有無・例外情報・`transactionActiveDuringTransfer` を 200 で返す。失敗用例外だけコントローラで受け 200 に含める。金額や mode が不正なら 400。
 - 金額は 1 以上かつ送金元残高以下。エラー JSON は ToDo と同形。
 
+## 監査ログ（AOP レッスン）
+
+会員ポイントはメモリ上。付与は 1〜1000。`POST /api/audit/reset` で記録とポイントを空にする。
+
+- `GET /api/audit/logs` は監査ログを古い順に返す。
+- `POST /api/audit/points?style=manual|aspect&actor=..&member=..&points=..` は付与し、結果 JSON を返す。範囲外の points と不正な style は 400。
+- `POST /api/audit/points/via?call=self|proxy&actor=..&member=..&points=..` はアスペクト版の自己呼び出しとプロキシ経由を比べる。不正な call は 400。
+
 ## 秘密情報
 
 秘密、トークン、パスワード、本物の接続文字列をリポジトリに置かない。
